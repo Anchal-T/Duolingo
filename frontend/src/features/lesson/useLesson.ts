@@ -68,9 +68,11 @@ export function useLesson(lessonId: number, mode: AttemptMode = "standard", hear
     if (timed && remaining === 0) dispatch({ type: "TIME_EXPIRED" });
   }, [timed, remaining]);
 
+  // Stop audio when the learner moves to a new exercise — not on every phase
+  // flip, so feedback does not race a just-started utterance.
   useEffect(() => {
     stopSpeech();
-  }, [state.currentIndex, state.phase]);
+  }, [state.currentIndex]);
 
   const handleAnswer = useCallback(
     async (command: AnswerCommand) => {

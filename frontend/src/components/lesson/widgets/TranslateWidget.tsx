@@ -27,7 +27,10 @@ export function TranslateWidget({ exercise, disabled, onSubmit }: Props) {
 
   return (
     <div>
-      <LessonPrompt speechText={exercise.speech_text} speechLocale={exercise.speech_locale}>
+      <LessonPrompt
+        speechText={exercise.speech_text ?? exercise.prompt}
+        speechLocale={exercise.speech_locale}
+      >
         {exercise.prompt}
       </LessonPrompt>
       <div className="answer-slot">
