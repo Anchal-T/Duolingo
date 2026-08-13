@@ -8,11 +8,11 @@ progress is derived from ``lesson_progress`` rows; nothing is cached here.
 from __future__ import annotations
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 from app.core.errors import NotFoundError, PermissionDeniedError
 from app.models.attempts import LessonProgress
-from app.models.content import Course, Skill
+from app.models.content import Course, Skill, Unit
 from app.models.user import CourseEnrollment
 from app.schemas.course import CoursePathResponse, CourseSummary, SkillPathItem, UnitPathItem
 
@@ -24,7 +24,16 @@ class PathQuery:
         self._session = session
 
     def get_course_path(self, user_id: int, course_id: int) -> CoursePathResponse:
-        course = self._session.get(Course, course_id)
+        course = self._session.scalar(
+            select(Course)
+            .options(
+                selectinload(Course.units).selectinload(Unit.skills).selectinload(Skill.lessons),
+                selectinload(Course.units)
+                .selectinload(Unit.skills)
+                .selectinload(Skill.prerequisites),
+            )
+            .where(Course.id == course_id)
+        )
         if course is None:
             raise NotFoundError("Course not found")
         enrolled = self._session.scalar(

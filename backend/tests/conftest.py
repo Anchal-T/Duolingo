@@ -57,6 +57,9 @@ class FakeClock:
     def now(self) -> dt.datetime:
         return self._now
 
+    def set_now(self, value: dt.datetime) -> None:
+        self._now = value
+
     def advance(self, **delta: int) -> None:
         self._now += dt.timedelta(**delta)
 

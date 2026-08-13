@@ -72,6 +72,20 @@ export default function LessonPage() {
           />
         )}
 
+        {/* Edge case: all exercises answered but completion not yet confirmed
+            (e.g. a refresh after the final answer). Offer the completion call. */}
+        {state.phase === "answering" &&
+          !exercise &&
+          state.answered >= state.total &&
+          state.attemptId !== null && (
+            <div style={{ textAlign: "center", paddingTop: "var(--space-6)" }}>
+              <h2>All exercises answered</h2>
+              <Button onClick={() => void handleComplete()} disabled={state.submitting}>
+                Complete lesson
+              </Button>
+            </div>
+          )}
+
         {state.phase === "feedback" && state.result && (
           <>
             <FeedbackBar result={state.result} />

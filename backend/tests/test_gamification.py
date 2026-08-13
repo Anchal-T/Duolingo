@@ -5,37 +5,20 @@ from __future__ import annotations
 import datetime as dt
 
 import pytest
-from app.core.clock import Clock
 from app.core.config import settings
 from app.core.errors import ConflictError
 from app.models.attempts import AttemptStatus, ExerciseAttempt, LessonAttempt, LessonProgress
 from app.models.content import Exercise, Lesson
 from app.models.gamification import DailyActivity, HeartEvent, UserStats, XpEvent
 from app.models.user import User
-from app.services.gamification_service import GamificationService
+from app.services.gamification_service import GamificationService, get_user_stats
 from sqlalchemy import select
 
 NOW = dt.datetime(2026, 1, 10, 12, 0, tzinfo=dt.UTC)
 
 
-class FakeClock(Clock):
-    def __init__(self, start: dt.datetime = NOW) -> None:
-        self._now = start
-
-    def now(self) -> dt.datetime:
-        return self._now
-
-    def advance(self, **delta: int) -> None:
-        self._now += dt.timedelta(**delta)
-
-
 @pytest.fixture()
-def clock() -> FakeClock:
-    return FakeClock()
-
-
-@pytest.fixture()
-def learner(db, clock: FakeClock) -> tuple[User, UserStats]:
+def learner(db, fake_clock) -> tuple[User, UserStats]:
     user = User(
         email="gametest@example.com",
         username="gametest",
@@ -48,7 +31,7 @@ def learner(db, clock: FakeClock) -> tuple[User, UserStats]:
     stats = UserStats(
         user_id=user.id,
         hearts=5,
-        hearts_updated_at=clock.now(),
+        hearts_updated_at=fake_clock.now(),
         daily_goal=settings.daily_goal_xp,
     )
     db.add(stats)
@@ -89,50 +72,50 @@ def exercise_attempt(db, in_progress_attempt: LessonAttempt) -> ExerciseAttempt:
     return record
 
 
-def _service(db, clock: FakeClock) -> GamificationService:
-    return GamificationService(db, clock)
+def _service(db, fake_clock) -> GamificationService:
+    return GamificationService(db, fake_clock)
 
 
 # -- streak rules ------------------------------------------------------------
 
 
-def test_first_activity_sets_streak_to_one(db, learner, clock, in_progress_attempt) -> None:
-    service = _service(db, clock)
+def test_first_activity_sets_streak_to_one(db, learner, fake_clock, in_progress_attempt) -> None:
+    service = _service(db, fake_clock)
     result = service.award_lesson_completion(learner[0].id, in_progress_attempt)
     assert result.current_streak == 1
     assert learner[1].current_streak == 1
     assert learner[1].last_activity_date == NOW.date()
 
 
-def test_same_day_activity_keeps_streak(db, learner, clock, in_progress_attempt) -> None:
+def test_same_day_activity_keeps_streak(db, learner, fake_clock, in_progress_attempt) -> None:
     learner[1].last_activity_date = NOW.date()
     learner[1].current_streak = 5
-    result = _service(db, clock).award_lesson_completion(learner[0].id, in_progress_attempt)
+    result = _service(db, fake_clock).award_lesson_completion(learner[0].id, in_progress_attempt)
     assert result.current_streak == 5
 
 
-def test_consecutive_day_extends_streak(db, learner, clock, in_progress_attempt) -> None:
+def test_consecutive_day_extends_streak(db, learner, fake_clock, in_progress_attempt) -> None:
     learner[1].last_activity_date = NOW.date() - dt.timedelta(days=1)
     learner[1].current_streak = 5
-    result = _service(db, clock).award_lesson_completion(learner[0].id, in_progress_attempt)
+    result = _service(db, fake_clock).award_lesson_completion(learner[0].id, in_progress_attempt)
     assert result.current_streak == 6
     assert learner[1].longest_streak == 6
 
 
-def test_missed_day_resets_streak(db, learner, clock, in_progress_attempt) -> None:
+def test_missed_day_resets_streak(db, learner, fake_clock, in_progress_attempt) -> None:
     learner[1].last_activity_date = NOW.date() - dt.timedelta(days=3)
     learner[1].current_streak = 9
-    result = _service(db, clock).award_lesson_completion(learner[0].id, in_progress_attempt)
+    result = _service(db, fake_clock).award_lesson_completion(learner[0].id, in_progress_attempt)
     assert result.current_streak == 1
 
 
-def test_timezone_boundary_uses_local_date(db, learner, clock, in_progress_attempt) -> None:
+def test_timezone_boundary_uses_local_date(db, learner, fake_clock, in_progress_attempt) -> None:
     # Learner is in UTC+14; 23:00 UTC on Jan 10 is Jan 11 locally.
     learner[0].timezone = "Pacific/Kiritimati"
-    clock._now = dt.datetime(2026, 1, 10, 23, 0, tzinfo=dt.UTC)
+    fake_clock.set_now(dt.datetime(2026, 1, 10, 23, 0, tzinfo=dt.UTC))
     learner[1].last_activity_date = dt.date(2026, 1, 10)  # yesterday locally
     learner[1].current_streak = 2
-    result = _service(db, clock).award_lesson_completion(learner[0].id, in_progress_attempt)
+    result = _service(db, fake_clock).award_lesson_completion(learner[0].id, in_progress_attempt)
     assert result.current_streak == 3
     activity = db.get(DailyActivity, (learner[0].id, dt.date(2026, 1, 11)))
     assert activity is not None
@@ -141,8 +124,8 @@ def test_timezone_boundary_uses_local_date(db, learner, clock, in_progress_attem
 # -- completion effects ------------------------------------------------------
 
 
-def test_completion_is_one_atomic_award(db, learner, clock, in_progress_attempt) -> None:
-    service = _service(db, clock)
+def test_completion_is_one_atomic_award(db, learner, fake_clock, in_progress_attempt) -> None:
+    service = _service(db, fake_clock)
     result = service.award_lesson_completion(learner[0].id, in_progress_attempt)
 
     assert result.xp_awarded == 10
@@ -164,10 +147,10 @@ def test_completion_is_one_atomic_award(db, learner, clock, in_progress_attempt)
         service.award_lesson_completion(learner[0].id, in_progress_attempt)
 
 
-def test_second_completion_of_same_lesson_increments_count(db, learner, clock) -> None:
+def test_second_completion_of_same_lesson_increments_count(db, learner, fake_clock) -> None:
     lesson = db.scalar(select(Lesson).order_by(Lesson.id).limit(1))
     assert lesson is not None
-    service = _service(db, clock)
+    service = _service(db, fake_clock)
     for index in range(2):
         attempt = LessonAttempt(
             user_id=learner[0].id,
@@ -189,27 +172,27 @@ def test_second_completion_of_same_lesson_increments_count(db, learner, clock) -
 # -- hearts ------------------------------------------------------------------
 
 
-def test_effective_hearts_regenerates_lazily(db, learner, clock) -> None:
+def test_effective_hearts_regenerates_lazily(db, learner, fake_clock) -> None:
     learner[1].hearts = 2
-    learner[1].hearts_updated_at = clock.now() - dt.timedelta(
+    learner[1].hearts_updated_at = fake_clock.now() - dt.timedelta(
         minutes=settings.heart_regen_minutes * 2
     )
-    service = _service(db, clock)
+    service = _service(db, fake_clock)
     hearts, next_refill = service.effective_hearts(learner[0].id)
     assert hearts == 4
-    assert next_refill is not None and next_refill > clock.now()
+    assert next_refill is not None and next_refill > fake_clock.now()
 
 
-def test_effective_hearts_caps_at_max(db, learner, clock) -> None:
+def test_effective_hearts_caps_at_max(db, learner, fake_clock) -> None:
     learner[1].hearts = 4
-    learner[1].hearts_updated_at = clock.now() - dt.timedelta(hours=10)
-    hearts, next_refill = _service(db, clock).effective_hearts(learner[0].id)
+    learner[1].hearts_updated_at = fake_clock.now() - dt.timedelta(hours=10)
+    hearts, next_refill = _service(db, fake_clock).effective_hearts(learner[0].id)
     assert hearts == settings.max_hearts
     assert next_refill is None
 
 
-def test_wrong_answer_loses_one_heart(db, learner, clock, exercise_attempt) -> None:
-    service = _service(db, clock)
+def test_wrong_answer_loses_one_heart(db, learner, fake_clock, exercise_attempt) -> None:
+    service = _service(db, fake_clock)
     new_hearts = service.apply_wrong_answer(learner[0].id, exercise_attempt_id=exercise_attempt.id)
     assert new_hearts == 4
     assert learner[1].hearts == 4
@@ -219,10 +202,36 @@ def test_wrong_answer_loses_one_heart(db, learner, clock, exercise_attempt) -> N
     assert event is not None and event.delta == -1
 
 
-def test_refill_records_event_and_caps(db, learner, clock) -> None:
+def test_refill_records_event_and_caps(db, learner, fake_clock) -> None:
     learner[1].hearts = 1
-    service = _service(db, clock)
+    service = _service(db, fake_clock)
     hearts, _ = service.refill_hearts(learner[0].id, reason="practice")
     assert hearts == settings.max_hearts
     event = db.scalar(select(HeartEvent).where(HeartEvent.reason == "practice"))
     assert event is not None and event.delta == settings.max_hearts - 1
+
+
+def test_stats_are_resolved_by_user_id_not_primary_key(db, fake_clock) -> None:
+    """Regression: UserStats has its own PK, so lookups must use user_id."""
+    user = User(
+        email="stats-key@example.com",
+        username="statskey",
+        display_name="Stats Key",
+        password_hash="x",
+    )
+    db.add(user)
+    db.flush()
+    stats = UserStats(
+        id=user.id + 1000,  # deliberately different from the user id
+        user_id=user.id,
+        hearts=5,
+        hearts_updated_at=fake_clock.now(),
+        daily_goal=10,
+    )
+    db.add(stats)
+    db.flush()
+
+    service = _service(db, fake_clock)
+    hearts, _ = service.effective_hearts(user.id)
+    assert hearts == 5
+    assert get_user_stats(db, user.id) is stats

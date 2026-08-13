@@ -10,6 +10,8 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
+from app.schemas.attempt import AttemptStatusLiteral
+
 
 class ExerciseBase(BaseModel):
     id: int
@@ -80,5 +82,5 @@ class LessonStartResponse(BaseModel):
     exercises: list[Exercise]
     total_exercises: int
     starting_hearts: int
-    status: str = "in_progress"
+    status: AttemptStatusLiteral = "in_progress"
     answered: int = 0

@@ -7,9 +7,9 @@ from fastapi import APIRouter, Depends
 from app.api.deps import Services, get_current_user, get_services
 from app.core.config import settings
 from app.core.errors import ConflictError
-from app.models.gamification import UserStats
 from app.models.user import User
 from app.schemas.gamification import DailyGoalUpdate, ProfileResponse, TopStats
+from app.services.gamification_service import get_user_stats
 
 router = APIRouter(prefix="/profile", tags=["profile"])
 
@@ -29,7 +29,7 @@ def update_daily_goal(
     user: User = Depends(get_current_user),
     services: Services = Depends(get_services),
 ) -> TopStats:
-    stats = services.session.get(UserStats, user.id)
+    stats = get_user_stats(services.session, user.id)
     if stats is None:
         raise ConflictError("User stats missing")
     stats.daily_goal = payload.daily_goal

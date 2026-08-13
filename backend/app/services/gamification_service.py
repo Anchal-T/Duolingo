@@ -12,6 +12,7 @@ import datetime as dt
 from dataclasses import dataclass
 from zoneinfo import ZoneInfo
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
@@ -24,11 +25,22 @@ from app.models.user import User
 _DEFAULT_TZ = ZoneInfo("UTC")
 
 
-def _user_zone(user: User) -> ZoneInfo:
+def user_zone(user: User) -> ZoneInfo:
+    """IANA timezone for a user, falling back to UTC on invalid values."""
     try:
         return ZoneInfo(user.timezone)
     except Exception:  # noqa: BLE001 - invalid stored timezone should not break the app
         return _DEFAULT_TZ
+
+
+def get_user_stats(session: Session, user_id: int) -> UserStats | None:
+    """Fetch a user's stats row by ``user_id``.
+
+    ``UserStats`` has its own surrogate primary key, so ``session.get`` by
+    user id would be wrong; always resolve through the unique ``user_id``
+    column.
+    """
+    return session.scalar(select(UserStats).where(UserStats.user_id == user_id))
 
 
 @dataclass(frozen=True)
@@ -132,7 +144,7 @@ class GamificationService:
         lesson = attempt.lesson
         amount = lesson.xp_reward
         now = self._clock.now()
-        today = now.astimezone(_user_zone(user)).date()
+        today = now.astimezone(user_zone(user)).date()
 
         # 1. Persisted lesson progress (upsert).
         progress = self._session.get(LessonProgress, (user_id, lesson.id))
@@ -196,4 +208,4 @@ class GamificationService:
     # -- helpers ------------------------------------------------------------
 
     def _get_stats(self, user_id: int) -> UserStats | None:
-        return self._session.get(UserStats, user_id)
+        return get_user_stats(self._session, user_id)

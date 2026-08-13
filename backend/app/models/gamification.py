@@ -57,6 +57,11 @@ class UserStats(Base):
     daily_goal: Mapped[int] = mapped_column(Integer, default=10, nullable=False)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 
+    # SQLAlchemy appends ``WHERE version = ?`` to every UPDATE of this row and
+    # raises StaleDataError when two writers race, so optimistic concurrency
+    # is enforced rather than merely declared.
+    __mapper_args__ = {"version_id_col": version}
+
     user: Mapped[User] = relationship(back_populates="stats")
 
 

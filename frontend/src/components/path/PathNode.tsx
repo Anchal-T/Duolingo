@@ -54,6 +54,7 @@ export function PathNode({ skill, onSelect }: PathNodeProps) {
         background: state === "completed" ? "var(--duo-yellow)" : "transparent",
         border: "none",
         padding: 6,
+        position: "relative", // anchor for the crown indicator
         cursor: interactive ? "pointer" : "not-allowed",
       }}
     >
@@ -88,7 +89,13 @@ export function PathNode({ skill, onSelect }: PathNodeProps) {
       {crown_level > 0 && (
         <span
           aria-hidden="true"
-          style={{ position: "absolute", marginTop: SIZE - 8, color: "var(--duo-yellow)" }}
+          style={{
+            position: "absolute",
+            left: "50%",
+            bottom: -8,
+            transform: "translateX(-50%)",
+            color: "var(--duo-yellow)",
+          }}
         >
           <StarIcon size={22} />
         </span>

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.models.gamification import UserStats
 from app.models.user import User
 from app.schemas.gamification import LeaderboardEntry, LeaderboardResponse
+from app.services.gamification_service import get_user_stats
 
 TOP_N = 10
 
@@ -38,7 +39,7 @@ class LeaderboardQuery:
         ]
 
         if not any(entry.is_me for entry in entries):
-            stats = self._session.get(UserStats, user_id)
+            stats = get_user_stats(self._session, user_id)
             if stats is not None:
                 ahead = self._session.scalar(
                     select(func.count()).select_from(UserStats).where(UserStats.xp > stats.xp)

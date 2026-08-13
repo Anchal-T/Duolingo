@@ -7,9 +7,10 @@ import uuid
 
 import pytest
 from app.core.config import settings
+from app.db.session import SessionLocal
 from app.models.content import Exercise, ExerciseType, Lesson, Skill
-from app.models.gamification import UserStats
 from app.models.user import User
+from app.services.gamification_service import get_user_stats
 from sqlalchemy import select
 
 DEMO_EMAIL = "demo@duolingo.app"
@@ -237,10 +238,13 @@ def test_duplicate_and_out_of_order_answers_conflict(logged_in_client, db) -> No
 def test_wrong_answer_costs_a_heart_and_failure_at_zero(logged_in_client, db) -> None:
     user = db.scalar(select(User).where(User.email == DEMO_EMAIL))
     assert user is not None
-    stats = db.get(UserStats, user.id)
-    assert stats is not None
-    stats.hearts = 1
-    db.commit()
+    # Use a dedicated session so the API request (a separate session) is not
+    # racing this fixture's identity map under the optimistic lock.
+    with SessionLocal() as s:
+        stats = get_user_stats(s, user.id)
+        assert stats is not None
+        stats.hearts = 1
+        s.commit()
 
     lesson_id = _lesson_id_for_skill(db, "basics", position=1)
     start = logged_in_client.post(
@@ -266,9 +270,12 @@ def test_wrong_answer_costs_a_heart_and_failure_at_zero(logged_in_client, db) ->
     assert later.status_code == 409
 
     # Restore hearts so subsequent tests are independent.
-    stats.hearts = settings.max_hearts
-    stats.hearts_updated_at = dt.datetime.now(dt.UTC)
-    db.commit()
+    with SessionLocal() as s:
+        stats = get_user_stats(s, user.id)
+        assert stats is not None
+        stats.hearts = settings.max_hearts
+        stats.hearts_updated_at = dt.datetime.now(dt.UTC)
+        s.commit()
 
 
 def test_resume_returns_answered_count(logged_in_client, db) -> None:
