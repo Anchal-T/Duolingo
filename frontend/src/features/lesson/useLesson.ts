@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef, useState } from "react";
+import { useCallback, useEffect, useReducer, useState } from "react";
 
 import { completeAttempt, startAttempt, submitAnswer } from "@/lib/api";
 import { stopSpeech } from "@/lib/speech";
@@ -9,6 +9,20 @@ import type { AnswerCommand, AttemptMode } from "@/lib/types";
 import { initialLessonState, lessonReducer } from "@/features/lesson/lesson-reducer";
 import { useToast } from "@/components/ui/Toast";
 
+/** Survives Strict Mode remounts; a ref on the hook instance does not. */
+const startPromises = new Map<string, ReturnType<typeof startAttempt>>();
+
+function startOnce(lessonId: number, mode: AttemptMode) {
+  const key = `${lessonId}:${mode}`;
+  const existing = startPromises.get(key);
+  if (existing) return existing;
+  const promise = startAttempt(lessonId, mode).finally(() => {
+    startPromises.delete(key);
+  });
+  startPromises.set(key, promise);
+  return promise;
+}
+
 /**
  * Owns the lesson state machine and all network calls. React Strict Mode
  * remounts the effect; we reuse the in-flight start promise so only one POST
@@ -16,11 +30,6 @@ import { useToast } from "@/components/ui/Toast";
  */
 export function useLesson(lessonId: number, mode: AttemptMode = "standard", heartsMax = 5) {
   const [state, dispatch] = useReducer(lessonReducer, initialLessonState);
-  const inflightRef = useRef<{
-    lessonId: number;
-    mode: AttemptMode;
-    promise: ReturnType<typeof startAttempt>;
-  } | null>(null);
   const { showToast } = useToast();
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -28,20 +37,11 @@ export function useLesson(lessonId: number, mode: AttemptMode = "standard", hear
     let cancelled = false;
     dispatch({ type: "LOAD_START" });
 
-    const inflight =
-      inflightRef.current?.lessonId === lessonId && inflightRef.current.mode === mode
-        ? inflightRef.current
-        : { lessonId, mode, promise: startAttempt(lessonId, mode) };
-    inflightRef.current = inflight;
-
-    inflight.promise
+    startOnce(lessonId, mode)
       .then((payload) => {
         if (!cancelled) dispatch({ type: "LOADED", payload, heartsMax });
       })
       .catch((error: Error) => {
-        if (inflightRef.current?.lessonId === lessonId && inflightRef.current.mode === mode) {
-          inflightRef.current = null;
-        }
         if (!cancelled) dispatch({ type: "LOAD_FAILED", error: error.message });
       });
     return () => {
