@@ -24,12 +24,19 @@ const ICONS: Record<string, string> = {
 export function PathNode({ skill, accent, bubbleSide = "right", showStart = false, onSelect }: PathNodeProps) {
   const { state, completed_lessons, total_lessons, crown_level } = skill;
   const ringRatio = total_lessons > 0 ? completed_lessons / total_lessons : 0;
+  const legendaryRatio =
+    skill.legendary_total_lessons > 0
+      ? skill.legendary_completed_lessons / skill.legendary_total_lessons
+      : 0;
   const interactive = state !== "locked" && Boolean(onSelect);
   const showRing = state === "available";
+  const showLegendaryRing = state === "completed";
 
-  const ringStyle: CSSProperties = showRing
-    ? { background: `conic-gradient(#ffc800 ${ringRatio * 360}deg, #e5e5e5 ${ringRatio * 360}deg)` }
-    : {};
+  const ringStyle: CSSProperties = showLegendaryRing
+    ? { background: `conic-gradient(var(--duo-purple) ${legendaryRatio * 360}deg, #ffc800 ${legendaryRatio * 360}deg)` }
+    : showRing
+      ? { background: `conic-gradient(#ffc800 ${ringRatio * 360}deg, var(--duo-border) ${ringRatio * 360}deg)` }
+      : {};
 
   const nodeClass =
     state === "locked" ? "path-node-btn is-locked" : state === "completed" ? "path-node-btn is-completed" : "path-node-btn";
@@ -43,7 +50,11 @@ export function PathNode({ skill, accent, bubbleSide = "right", showStart = fals
           className={nodeClass}
           disabled={!interactive}
           onClick={() => interactive && onSelect?.(skill)}
-          aria-label={`${skill.title} — ${state}, ${completed_lessons} of ${total_lessons} lessons`}
+          aria-label={`${skill.title} — ${state}, ${completed_lessons} of ${total_lessons} lessons${
+            showLegendaryRing
+              ? `, legendary ${skill.legendary_completed_lessons} of ${skill.legendary_total_lessons}`
+              : ""
+          }`}
           style={state === "locked" ? undefined : { ["--node-color" as string]: accent }}
         >
           {state === "locked" ? "🔒" : ICONS[skill.icon] ?? "⭐"}

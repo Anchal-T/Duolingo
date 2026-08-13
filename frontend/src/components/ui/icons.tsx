@@ -109,3 +109,14 @@ export function ProfileIcon({ size = 22, color = "currentColor" }: IconProps) {
     </svg>
   );
 }
+
+export function SpeakerIcon({ size = 22, color = "currentColor" }: IconProps) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        fill={color}
+        d="M3 9v6h4l5 4V5L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8.3v7.4A4.5 4.5 0 0 0 16.5 12zM14 3.2v2.1a7.5 7.5 0 0 1 0 13.4v2.1a9.5 9.5 0 0 0 0-17.6z"
+      />
+    </svg>
+  );
+}

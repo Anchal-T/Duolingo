@@ -17,13 +17,7 @@ interface ToastContextValue {
 
 const ToastContext = createContext<ToastContextValue | null>(null);
 
-const TONE_STYLE: Record<ToastTone, { background: string }> = {
-  success: { background: "var(--duo-green)" },
-  danger: { background: "var(--duo-red)" },
-  info: { background: "var(--duo-blue)" },
-};
-
-export function ToastProvider({ children }: { children: ReactNode }) {
+export function ToastProvider({ children, lesson = false }: { children: ReactNode; lesson?: boolean }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
 
   const showToast = useCallback((message: string, tone: ToastTone = "success") => {
@@ -37,36 +31,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ showToast }}>
       {children}
-      <div
-        aria-live="polite"
-        style={{
-          position: "fixed",
-          left: 0,
-          right: 0,
-          bottom: "calc(var(--bottom-nav-height) + var(--space-3))",
-          display: "flex",
-          flexDirection: "column",
-          alignItems: "center",
-          gap: "var(--space-2)",
-          zIndex: 60,
-          pointerEvents: "none",
-        }}
-      >
+      <div aria-live="polite" className={`toast-stack${lesson ? " is-lesson" : ""}`}>
         {toasts.map((toast) => (
-          <div
-            key={toast.id}
-            role="status"
-            className="animate-slide-up"
-            style={{
-              ...TONE_STYLE[toast.tone],
-              color: "#fff",
-              fontWeight: 800,
-              padding: "12px 20px",
-              borderRadius: "var(--radius-md)",
-              minWidth: 220,
-              textAlign: "center",
-            }}
-          >
+          <div key={toast.id} role="status" className={`toast toast-${toast.tone} animate-slide-up`}>
             {toast.message}
           </div>
         ))}

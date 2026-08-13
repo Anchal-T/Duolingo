@@ -1,19 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { PathView } from "@/components/path/PathView";
-import { lessonPathForSkill } from "@/components/path/next-lesson";
+import { LeaderboardList } from "@/components/gamification/LeaderboardList";
+import { LeagueCountdown } from "@/components/gamification/LeagueCountdown";
 import { Button } from "@/components/ui/Button";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { FlameIcon, GemIcon, HeartIcon } from "@/components/ui/icons";
 import { fetchCourses, fetchCoursePath, fetchLeaderboard, fetchProfile } from "@/lib/api";
-import type { CoursePath, Leaderboard, Profile, SkillPathItem } from "@/lib/types";
+import type { CoursePath, Leaderboard, Profile } from "@/lib/types";
 
 export default function LearnPage() {
-  const router = useRouter();
   const [path, setPath] = useState<CoursePath | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [board, setBoard] = useState<Leaderboard | null>(null);
@@ -57,11 +56,6 @@ export default function LearnPage() {
     );
   }
 
-  const openSkill = (skill: SkillPathItem) => {
-    const href = lessonPathForSkill(skill);
-    if (href) router.push(href);
-  };
-
   const myRank = board?.entries.find((entry) => entry.is_me);
 
   return (
@@ -77,7 +71,7 @@ export default function LearnPage() {
           <ProgressBar value={profile.stats.daily_goal > 0 ? profile.stats.daily_xp / profile.stats.daily_goal : 0} />
         </div>
       )}
-      <PathView units={path.units} onSkillSelect={openSkill} />
+      <PathView units={path.units} />
       <aside className="right-rail">
         {profile && (
           <div className="rail-stats">
@@ -100,21 +94,14 @@ export default function LearnPage() {
         )}
         {board && (
           <div className="rail-card">
-            <h3>Ruby League</h3>
+            <h3>{board.league_name}</h3>
             {myRank && (
               <p className="rail-copy">
                 You&apos;re <b>#{myRank.rank}</b> this week — keep it up!
               </p>
             )}
-            <ol className="rail-ranks">
-              {board.entries.slice(0, 3).map((entry) => (
-                <li key={entry.user_id} className={entry.is_me ? "is-me" : undefined}>
-                  <span className="rank-n">{entry.rank}</span>
-                  <span className="rank-name">{entry.display_name}</span>
-                  <span>{entry.total_xp} XP</span>
-                </li>
-              ))}
-            </ol>
+            <LeagueCountdown periodEnd={board.period_end} />
+            <LeaderboardList entries={board.entries.slice(0, 3)} compact />
             <Link href="/leaderboard" className="rail-link">
               View league
             </Link>

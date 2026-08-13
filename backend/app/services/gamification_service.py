@@ -18,9 +18,10 @@ from sqlalchemy.orm import Session
 from app.core.clock import Clock
 from app.core.config import settings
 from app.core.errors import ConflictError
-from app.models.attempts import AttemptStatus, LessonAttempt, LessonProgress
+from app.models.attempts import AttemptMode, AttemptStatus, LessonAttempt, LessonProgress
 from app.models.gamification import DailyActivity, HeartEvent, UserStats, XpEvent
 from app.models.user import User
+from app.schemas.gamification import AchievementBadge
 
 _DEFAULT_TZ = ZoneInfo("UTC")
 
@@ -50,6 +51,7 @@ class CompletionAward:
     total_xp: int
     current_streak: int
     hearts_left: int
+    new_achievements: tuple[AchievementBadge, ...] = ()
 
 
 class GamificationService:
@@ -142,7 +144,9 @@ class GamificationService:
 
         self._materialize_regen(stats)
         lesson = attempt.lesson
-        amount = lesson.xp_reward
+        legendary = attempt.mode is AttemptMode.LEGENDARY
+        amount = settings.legendary_xp if legendary else lesson.xp_reward
+        reason = "legendary" if legendary else "lesson"
         now = self._clock.now()
         today = now.astimezone(user_zone(user)).date()
 
@@ -156,17 +160,23 @@ class GamificationService:
                     first_completed_at=now,
                     last_completed_at=now,
                     best_score=attempt.score,
-                    completion_count=1,
+                    completion_count=0 if legendary else 1,
+                    legendary_completed_at=now if legendary else None,
+                    legendary_best_score=attempt.score if legendary else 0,
                 )
             )
         else:
-            progress.last_completed_at = now
-            progress.best_score = max(progress.best_score, attempt.score)
-            progress.completion_count += 1
+            if legendary:
+                progress.legendary_completed_at = now
+                progress.legendary_best_score = max(progress.legendary_best_score, attempt.score)
+            else:
+                progress.last_completed_at = now
+                progress.best_score = max(progress.best_score, attempt.score)
+                progress.completion_count += 1
 
         # 2. XP ledger + running total.
         self._session.add(
-            XpEvent(user_id=user_id, lesson_attempt_id=attempt.id, amount=amount, reason="lesson")
+            XpEvent(user_id=user_id, lesson_attempt_id=attempt.id, amount=amount, reason=reason)
         )
         stats.xp += amount
 
@@ -188,7 +198,8 @@ class GamificationService:
             )
             self._session.add(activity)
         activity.xp += amount
-        activity.completed_lessons += 1
+        if not legendary:
+            activity.completed_lessons += 1
         activity.goal_met = activity.xp >= stats.daily_goal
 
         # 5. Terminal attempt state.
@@ -197,12 +208,18 @@ class GamificationService:
         attempt.xp_awarded = amount
 
         self._session.flush()
+        from app.services.achievement_service import AchievementService
+
+        new_achievements = AchievementService(self._session, self._clock).check_and_award(
+            user_id, attempt
+        )
         return CompletionAward(
             xp_awarded=amount,
             score=attempt.score,
             total_xp=stats.xp,
             current_streak=stats.current_streak,
             hearts_left=stats.hearts,
+            new_achievements=tuple(new_achievements),
         )
 
     # -- helpers ------------------------------------------------------------

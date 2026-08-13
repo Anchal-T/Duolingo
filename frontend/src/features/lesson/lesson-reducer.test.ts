@@ -11,13 +11,32 @@ const start: LessonStart = {
   attempt_id: 7,
   lesson: { id: 1, title: "Greetings", position: 1, xp_reward: 10 },
   exercises: [
-    { id: 1, type: "multiple_choice", prompt: "p", instruction: null, options: [{ id: 1, text: "A" }] },
-    { id: 2, type: "type_answer", prompt: "p2", instruction: null },
+    {
+      id: 1,
+      type: "multiple_choice",
+      prompt: "p",
+      instruction: null,
+      speech_text: "p",
+      speech_locale: "en-US",
+      options: [{ id: 1, text: "A" }],
+    },
+    {
+      id: 2,
+      type: "type_answer",
+      prompt: "p2",
+      instruction: null,
+      speech_text: "p2",
+      speech_locale: "en-US",
+    },
   ],
   total_exercises: 2,
   starting_hearts: 5,
   status: "in_progress",
   answered: 0,
+  mode: "standard",
+  deadline_at: null,
+  challenge_lives_left: null,
+  failure_reason: null,
 };
 
 const correct: AnswerResult = {
@@ -30,6 +49,9 @@ const correct: AnswerResult = {
   total: 2,
   status: "in_progress",
   ready_to_complete: false,
+  challenge_lives_left: null,
+  deadline_at: null,
+  failure_reason: null,
 };
 
 const last: AnswerResult = { ...correct, answered: 2, ready_to_complete: true };
@@ -42,6 +64,8 @@ const completed: CompleteResult = {
   total_xp: 40,
   current_streak: 4,
   hearts_left: 5,
+  mode: "standard",
+  new_achievements: [],
 };
 
 describe("lessonReducer", () => {
@@ -133,5 +157,39 @@ describe("lessonReducer", () => {
     expect(state.phase).toBe("answering");
     expect(state.currentIndex).toBe(0);
     expect(state.answered).toBe(0);
+  });
+
+  it("loads legendary mode with a deadline and lives", () => {
+    const state = lessonReducer(initialLessonState, {
+      type: "LOADED",
+      payload: {
+        ...start,
+        mode: "legendary",
+        deadline_at: "2026-08-13T12:01:30.000Z",
+        challenge_lives_left: 3,
+      },
+      heartsMax: 5,
+    });
+    expect(state.mode).toBe("legendary");
+    expect(state.deadlineAt).toBe("2026-08-13T12:01:30.000Z");
+    expect(state.challengeLives).toBe(3);
+  });
+
+  it("fails a legendary attempt when time expires without ticking the clock in the reducer", () => {
+    let state: LessonState = lessonReducer(initialLessonState, {
+      type: "LOADED",
+      payload: { ...start, mode: "legendary", deadline_at: "2026-08-13T12:01:30.000Z", challenge_lives_left: 2 },
+      heartsMax: 5,
+    });
+    state = lessonReducer(state, { type: "TIME_EXPIRED" });
+    expect(state.phase).toBe("failed");
+    expect(state.failureReason).toBe("time_expired");
+    expect(state.hearts).toBe(5);
+  });
+
+  it("does not overwrite a completed lesson when time expires", () => {
+    let state: LessonState = lessonReducer(initialLessonState, { type: "LOADED", payload: start, heartsMax: 5 });
+    state = lessonReducer(state, { type: "COMPLETED", payload: completed });
+    expect(lessonReducer(state, { type: "TIME_EXPIRED" }).phase).toBe("completed");
   });
 });

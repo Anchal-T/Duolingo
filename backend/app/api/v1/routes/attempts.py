@@ -8,8 +8,9 @@ from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from app.api.deps import Services, get_current_user, get_services
+from app.models.attempts import AttemptMode
 from app.models.user import User
-from app.schemas.attempt import AnswerCommand, AnswerResult, CompleteResult
+from app.schemas.attempt import AnswerCommand, AnswerResult, AttemptModeLiteral, CompleteResult
 from app.schemas.lesson import LessonStartResponse
 
 router = APIRouter(tags=["attempts"])
@@ -19,6 +20,7 @@ class StartAttemptRequest(BaseModel):
     # Client-generated idempotency key; retrying the same start returns the
     # existing attempt instead of creating a duplicate.
     request_id: str = Field(default_factory=lambda: str(uuid.uuid4()), min_length=8, max_length=64)
+    mode: AttemptModeLiteral = "standard"
 
 
 @router.post("/lessons/{lesson_id}/attempts", response_model=LessonStartResponse, status_code=201)
@@ -28,7 +30,9 @@ def start_attempt(
     user: User = Depends(get_current_user),
     services: Services = Depends(get_services),
 ) -> LessonStartResponse:
-    return services.lessons.start_attempt(user.id, lesson_id, payload.request_id)
+    return services.lessons.start_attempt(
+        user.id, lesson_id, payload.request_id, AttemptMode(payload.mode)
+    )
 
 
 @router.get("/attempts/{attempt_id}", response_model=LessonStartResponse)

@@ -40,6 +40,10 @@ export interface SkillPathItem {
   crown_level: number;
   lesson_ids: number[];
   next_lesson_id: number | null;
+  legendary_completed_lessons: number;
+  legendary_total_lessons: number;
+  next_legendary_lesson_id: number | null;
+  legendary_available: boolean;
 }
 
 export interface UnitPathItem {
@@ -68,6 +72,8 @@ export interface ExerciseBase {
   id: number;
   prompt: string;
   instruction: string | null;
+  speech_text: string | null;
+  speech_locale: string | null;
 }
 
 export interface OptionItem {
@@ -117,6 +123,8 @@ export type Exercise =
   | TypeAnswerExercise;
 
 export type LessonStartStatus = "in_progress" | "completed" | "failed";
+export type AttemptMode = "standard" | "legendary";
+export type FailureReason = "time_expired" | "out_of_lives";
 
 export interface LessonStart {
   attempt_id: number;
@@ -126,6 +134,10 @@ export interface LessonStart {
   starting_hearts: number;
   status: LessonStartStatus;
   answered: number;
+  mode: AttemptMode;
+  deadline_at: string | null;
+  challenge_lives_left: number | null;
+  failure_reason: FailureReason | null;
 }
 
 /* ---------------- Answer commands (discriminated union) ---------------- */
@@ -183,6 +195,9 @@ export interface AnswerResult {
   total: number;
   status: AttemptStatus;
   ready_to_complete: boolean;
+  challenge_lives_left: number | null;
+  deadline_at: string | null;
+  failure_reason: FailureReason | null;
 }
 
 export interface CompleteResult {
@@ -193,6 +208,8 @@ export interface CompleteResult {
   total_xp: number;
   current_streak: number;
   hearts_left: number;
+  mode: AttemptMode;
+  new_achievements: AchievementBadge[];
 }
 
 /* ---------------- Gamification ---------------- */
@@ -208,24 +225,43 @@ export interface TopStats {
   daily_goal_met: boolean;
 }
 
+export interface AchievementBadge {
+  code: string;
+  title: string;
+  description: string;
+  icon: string;
+  category: string;
+  progress: number;
+  target: number;
+  earned: boolean;
+  earned_at: string | null;
+}
+
 export interface Profile {
   user: UserPublic;
   stats: TopStats;
   total_lessons_completed: number;
-  achievements: string[];
+  achievements: AchievementBadge[];
 }
+
+export type LeagueZone = "promotion" | "safe" | "demotion";
 
 export interface LeaderboardEntry {
   rank: number;
   user_id: number;
   username: string;
   display_name: string;
+  weekly_xp: number;
   total_xp: number;
   current_streak: number;
   is_me: boolean;
+  zone: LeagueZone;
 }
 
 export interface Leaderboard {
+  league_name: string;
+  period_start: string;
+  period_end: string;
   entries: LeaderboardEntry[];
 }
 

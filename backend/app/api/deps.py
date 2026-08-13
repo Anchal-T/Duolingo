@@ -51,7 +51,7 @@ def get_services(
         gamification=gamification,
         lessons=LessonService(session, clock, gamification),
         path=PathQuery(session),
-        leaderboard=LeaderboardQuery(session),
+        leaderboard=LeaderboardQuery(session, clock),
         profile=ProfileQuery(session, clock),
     )
 

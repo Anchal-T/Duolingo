@@ -33,6 +33,16 @@ class AttemptStatus(enum.StrEnum):
     FAILED = "failed"
 
 
+class AttemptMode(enum.StrEnum):
+    STANDARD = "standard"
+    LEGENDARY = "legendary"
+
+
+class FailureReason(enum.StrEnum):
+    TIME_EXPIRED = "time_expired"
+    OUT_OF_LIVES = "out_of_lives"
+
+
 class LessonAttempt(Base):
     """One run of a lesson by a user.
 
@@ -47,6 +57,10 @@ class LessonAttempt(Base):
         CheckConstraint(
             "starting_hearts >= 0 AND hearts_lost >= 0 AND score >= 0 AND xp_awarded >= 0",
             name="non_negative_counts",
+        ),
+        CheckConstraint(
+            "challenge_lives_starting >= 0 AND challenge_lives_lost >= 0",
+            name="non_negative_challenge_lives",
         ),
     )
 
@@ -64,11 +78,21 @@ class LessonAttempt(Base):
         nullable=False,
         index=True,
     )
+    mode: Mapped[AttemptMode] = mapped_column(
+        Enum(AttemptMode, native_enum=False, length=16),
+        default=AttemptMode.STANDARD,
+        nullable=False,
+        index=True,
+    )
     current_position: Mapped[int] = mapped_column(default=1, nullable=False)
     starting_hearts: Mapped[int] = mapped_column(nullable=False)
     hearts_lost: Mapped[int] = mapped_column(default=0, nullable=False)
+    challenge_lives_starting: Mapped[int] = mapped_column(default=0, nullable=False)
+    challenge_lives_lost: Mapped[int] = mapped_column(default=0, nullable=False)
     score: Mapped[int] = mapped_column(default=0, nullable=False)
     xp_awarded: Mapped[int] = mapped_column(default=0, nullable=False)
+    deadline_at: Mapped[dt.datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    failure_reason: Mapped[str | None] = mapped_column(String(32), nullable=True)
     started_at: Mapped[dt.datetime] = mapped_column(
         UtcDateTime, server_default=func.now(), nullable=False
     )
@@ -138,6 +162,8 @@ class LessonProgress(Base):
     )
     best_score: Mapped[int] = mapped_column(default=0, nullable=False)
     completion_count: Mapped[int] = mapped_column(default=1, nullable=False)
+    legendary_completed_at: Mapped[dt.datetime | None] = mapped_column(UtcDateTime, nullable=True)
+    legendary_best_score: Mapped[int] = mapped_column(default=0, nullable=False)
 
     user: Mapped[User] = relationship()
     lesson: Mapped[Lesson] = relationship()

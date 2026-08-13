@@ -1,6 +1,9 @@
 import type { Metadata } from "next";
 import { Nunito } from "next/font/google";
 
+import { Providers } from "@/components/layout/Providers";
+import { THEME_BOOTSTRAP } from "@/lib/theme-bootstrap";
+
 import "./globals.css";
 
 const nunito = Nunito({
@@ -19,8 +22,11 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
-      <body className={`${nunito.variable} ${nunito.className}`}>{children}</body>
+    <html lang="en" suppressHydrationWarning>
+      <body className={`${nunito.variable} ${nunito.className}`}>
+        <script dangerouslySetInnerHTML={{ __html: THEME_BOOTSTRAP }} />
+        <Providers>{children}</Providers>
+      </body>
     </html>
   );
 }

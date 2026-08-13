@@ -34,7 +34,9 @@ export function MatchPairsWidget({ exercise, disabled, onSubmit }: Props) {
 
   return (
     <div>
-      <LessonPrompt>{exercise.prompt}</LessonPrompt>
+      <LessonPrompt speechText={exercise.speech_text} speechLocale={exercise.speech_locale}>
+        {exercise.prompt}
+      </LessonPrompt>
       <div className="match-grid">
         <div className="match-col">
           {exercise.left_items.map((item) => {

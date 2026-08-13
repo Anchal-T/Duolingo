@@ -11,13 +11,23 @@ serialized without correctness data.
 
 from __future__ import annotations
 
+import datetime as dt
+
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.clock import Clock
+from app.core.config import settings
 from app.core.errors import ConflictError, NotFoundError, PermissionDeniedError
-from app.models.attempts import AttemptStatus, ExerciseAttempt, LessonAttempt, LessonProgress
+from app.models.attempts import (
+    AttemptMode,
+    AttemptStatus,
+    ExerciseAttempt,
+    FailureReason,
+    LessonAttempt,
+    LessonProgress,
+)
 from app.models.content import Exercise, ExerciseType, Lesson
 from app.models.user import CourseEnrollment
 from app.schemas.attempt import AnswerCommand, AnswerResult, CompleteResult
@@ -48,7 +58,13 @@ class LessonService:
 
     # -- start / resume -----------------------------------------------------
 
-    def start_attempt(self, user_id: int, lesson_id: int, request_id: str) -> LessonStartResponse:
+    def start_attempt(
+        self,
+        user_id: int,
+        lesson_id: int,
+        request_id: str,
+        mode: AttemptMode = AttemptMode.STANDARD,
+    ) -> LessonStartResponse:
         lesson = self._session.get(Lesson, lesson_id)
         if lesson is None:
             raise NotFoundError("Lesson not found")
@@ -61,19 +77,34 @@ class LessonService:
         if existing is not None:
             if existing.user_id != user_id:
                 raise PermissionDeniedError("This attempt belongs to another user")
+            self._enforce_deadline(existing)
             return self._serialize_attempt(existing)
 
         hearts, _ = self._gamification.effective_hearts(user_id)
-        if hearts <= 0:
+        if mode is AttemptMode.STANDARD and hearts <= 0:
             raise PermissionDeniedError("You are out of hearts")
+        if mode is AttemptMode.LEGENDARY:
+            progress = self._session.get(LessonProgress, (user_id, lesson.id))
+            if progress is None:
+                raise PermissionDeniedError("Complete this lesson before Legendary")
 
+        now = self._clock.now()
         attempt = LessonAttempt(
             user_id=user_id,
             lesson_id=lesson.id,
             client_request_id=request_id,
             status=AttemptStatus.IN_PROGRESS,
+            mode=mode,
             current_position=1,
             starting_hearts=hearts,
+            challenge_lives_starting=(
+                settings.legendary_lives if mode is AttemptMode.LEGENDARY else 0
+            ),
+            deadline_at=(
+                now + dt.timedelta(seconds=settings.legendary_time_seconds)
+                if mode is AttemptMode.LEGENDARY
+                else None
+            ),
         )
         self._session.add(attempt)
         try:
@@ -91,12 +122,14 @@ class LessonService:
 
     def get_attempt(self, user_id: int, attempt_id: int) -> LessonStartResponse:
         attempt = self._load_owned_attempt(user_id, attempt_id)
+        self._enforce_deadline(attempt)
         return self._serialize_attempt(attempt)
 
     # -- answering ----------------------------------------------------------
 
     def submit_answer(self, user_id: int, attempt_id: int, command: AnswerCommand) -> AnswerResult:
         attempt = self._load_owned_attempt(user_id, attempt_id)
+        self._enforce_deadline(attempt)
         if attempt.status is not AttemptStatus.IN_PROGRESS:
             raise ConflictError("This attempt is already finished")
 
@@ -122,6 +155,12 @@ class LessonService:
 
         if evaluation.is_correct:
             attempt.score += 1
+        elif attempt.mode is AttemptMode.LEGENDARY:
+            attempt.challenge_lives_lost += 1
+            if attempt.challenge_lives_lost >= attempt.challenge_lives_starting:
+                attempt.status = AttemptStatus.FAILED
+                attempt.failure_reason = FailureReason.OUT_OF_LIVES.value
+                attempt.completed_at = self._clock.now()
         else:
             attempt.hearts_lost += 1
             new_hearts = self._gamification.apply_wrong_answer(user_id, record.id)
@@ -144,10 +183,14 @@ class LessonService:
             total=total,
             status=attempt.status.value,
             ready_to_complete=ready_to_complete,
+            challenge_lives_left=self._lives_left(attempt),
+            deadline_at=attempt.deadline_at,
+            failure_reason=attempt.failure_reason,
         )
 
     def complete_attempt(self, user_id: int, attempt_id: int) -> CompleteResult:
         attempt = self._load_owned_attempt(user_id, attempt_id)
+        self._enforce_deadline(attempt)
         if attempt.status is not AttemptStatus.IN_PROGRESS:
             raise ConflictError("This attempt is already finished")
 
@@ -164,6 +207,8 @@ class LessonService:
             total_xp=award.total_xp,
             current_streak=award.current_streak,
             hearts_left=award.hearts_left,
+            mode=attempt.mode.value,
+            new_achievements=list(award.new_achievements),
         )
 
     # -- helpers ------------------------------------------------------------
@@ -175,6 +220,23 @@ class LessonService:
         if attempt.user_id != user_id:
             raise PermissionDeniedError("This attempt belongs to another user")
         return attempt
+
+    def _enforce_deadline(self, attempt: LessonAttempt) -> None:
+        if attempt.mode is not AttemptMode.LEGENDARY:
+            return
+        if attempt.status is not AttemptStatus.IN_PROGRESS:
+            return
+        if attempt.deadline_at is None or self._clock.now() < attempt.deadline_at:
+            return
+        attempt.status = AttemptStatus.FAILED
+        attempt.failure_reason = FailureReason.TIME_EXPIRED.value
+        attempt.completed_at = self._clock.now()
+
+    @staticmethod
+    def _lives_left(attempt: LessonAttempt) -> int | None:
+        if attempt.mode is not AttemptMode.LEGENDARY:
+            return None
+        return max(0, attempt.challenge_lives_starting - attempt.challenge_lives_lost)
 
     def _assert_lesson_available(self, user_id: int, lesson: Lesson) -> None:
         course_id = lesson.skill.unit.course_id
@@ -251,6 +313,10 @@ class LessonService:
             starting_hearts=attempt.starting_hearts,
             status=attempt.status.value,
             answered=answered,
+            mode=attempt.mode.value,
+            deadline_at=attempt.deadline_at,
+            challenge_lives_left=self._lives_left(attempt),
+            failure_reason=attempt.failure_reason,
         )
 
 
@@ -260,6 +326,8 @@ def serialize_exercise(exercise: Exercise) -> ExercisePayload:
         "id": exercise.id,
         "prompt": exercise.prompt,
         "instruction": exercise.instruction,
+        "speech_text": exercise.speech_text,
+        "speech_locale": exercise.speech_locale,
     }
     if exercise.type is ExerciseType.MULTIPLE_CHOICE:
         return MultipleChoiceExercise(

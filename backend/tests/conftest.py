@@ -27,12 +27,12 @@ from app.main import create_app  # noqa: E402
 from app.seed.seeder import run_seed  # noqa: E402
 
 
-@pytest.fixture(scope="session", autouse=True)
+@pytest.fixture(autouse=True)
 def database() -> Generator[None, None, None]:
+    Base.metadata.drop_all(engine)
     Base.metadata.create_all(engine)
     run_seed()
     yield
-    engine.dispose()
 
 
 @pytest.fixture()
@@ -67,3 +67,16 @@ class FakeClock:
 @pytest.fixture()
 def fake_clock() -> FakeClock:
     return FakeClock()
+
+
+DEMO_EMAIL = "demo@duolingo.app"
+DEMO_PASSWORD = "password123"
+
+
+@pytest.fixture()
+def logged_in_client(client):
+    response = client.post(
+        "/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD}
+    )
+    assert response.status_code == 200
+    return client

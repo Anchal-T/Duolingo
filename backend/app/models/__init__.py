@@ -1,6 +1,14 @@
 """ORM models. Importing this package registers every model on Base.metadata."""
 
-from app.models.attempts import AttemptStatus, ExerciseAttempt, LessonAttempt, LessonProgress
+from app.models.achievements import Achievement, UserAchievement
+from app.models.attempts import (
+    AttemptMode,
+    AttemptStatus,
+    ExerciseAttempt,
+    FailureReason,
+    LessonAttempt,
+    LessonProgress,
+)
 from app.models.content import (
     AcceptedAnswer,
     Course,
@@ -19,6 +27,8 @@ from app.models.user import CourseEnrollment, RefreshSession, User
 
 __all__ = [
     "AcceptedAnswer",
+    "Achievement",
+    "AttemptMode",
     "AttemptStatus",
     "Course",
     "CourseEnrollment",
@@ -27,6 +37,7 @@ __all__ = [
     "ExerciseAttempt",
     "ExerciseOption",
     "ExerciseType",
+    "FailureReason",
     "HeartEvent",
     "Lesson",
     "LessonAttempt",
@@ -37,6 +48,7 @@ __all__ = [
     "SkillPrerequisite",
     "Unit",
     "User",
+    "UserAchievement",
     "UserStats",
     "WordBankToken",
     "XpEvent",

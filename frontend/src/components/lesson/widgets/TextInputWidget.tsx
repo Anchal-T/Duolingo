@@ -38,7 +38,7 @@ export function TextInputWidget({ exercise, disabled, inline = false, onSubmit }
     const [before, after] = splitOnBlank(exercise.prompt);
     return (
       <div>
-        <LessonPrompt>
+        <LessonPrompt speechText={exercise.speech_text} speechLocale={exercise.speech_locale}>
           <span className="blank-prompt">
             {before}
             {input}
@@ -52,7 +52,9 @@ export function TextInputWidget({ exercise, disabled, inline = false, onSubmit }
 
   return (
     <div>
-      <LessonPrompt>{exercise.prompt}</LessonPrompt>
+      <LessonPrompt speechText={exercise.speech_text} speechLocale={exercise.speech_locale}>
+        {exercise.prompt}
+      </LessonPrompt>
       {input}
       {footer}
     </div>

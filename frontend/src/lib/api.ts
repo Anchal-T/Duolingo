@@ -1,6 +1,7 @@
 import type {
   AnswerCommand,
   AnswerResult,
+  AttemptMode,
   CompleteResult,
   CoursePath,
   CourseSummary,
@@ -111,9 +112,10 @@ export function fetchCoursePath(courseId: number): Promise<CoursePath> {
 
 export function startAttempt(
   lessonId: number,
+  mode: AttemptMode = "standard",
   requestId = crypto.randomUUID(),
 ): Promise<LessonStart> {
-  return post(`/lessons/${lessonId}/attempts`, { request_id: requestId });
+  return post(`/lessons/${lessonId}/attempts`, { request_id: requestId, mode });
 }
 
 export function fetchAttempt(attemptId: number): Promise<LessonStart> {

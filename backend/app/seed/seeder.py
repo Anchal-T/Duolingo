@@ -1,21 +1,26 @@
 """Idempotent database seeder.
 
-Creates the Spanish course tree plus the primary demo learner (with consistent
-progress: XP ledger, streak, and daily activity all agree) and four leaderboard
-users. Safe to run on every startup: it exits early once the course exists.
+Creates the Spanish course tree plus the primary demo learner and leaderboard
+users. Safe to run on every startup: course creation exits early once the
+course exists, then additive bonus data (achievements, speech, weekly XP) is
+reconciled.
 """
 
 from __future__ import annotations
 
 import datetime as dt
-from typing import Any
+from typing import Any, TypedDict
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from app.achievements.catalog import ACHIEVEMENT_CATALOG
+from app.core.clock import SystemClock
 from app.core.config import settings
+from app.core.league import week_bounds
 from app.core.security import hash_password
 from app.db.session import SessionLocal
+from app.models.achievements import Achievement
 from app.models.attempts import LessonProgress
 from app.models.content import (
     AcceptedAnswer,
@@ -33,6 +38,7 @@ from app.models.content import (
 from app.models.gamification import DailyActivity, UserStats, XpEvent
 from app.models.user import CourseEnrollment, User
 from app.seed.seed_data import COURSE
+from app.services.achievement_service import AchievementService
 
 EXERCISE_TYPE_BY_NAME = {exercise_type.value: exercise_type for exercise_type in ExerciseType}
 
@@ -40,7 +46,15 @@ DEMO_EMAIL = "demo@duolingo.app"
 DEMO_USERNAME = "demo"
 DEMO_DISPLAY_NAME = "Demo Learner"
 
-LEADERBOARD_USERS = [
+
+class LeaderboardSeed(TypedDict):
+    username: str
+    display_name: str
+    xp: int
+    streak: int
+
+
+LEADERBOARD_USERS: list[LeaderboardSeed] = [
     {"username": "polyglot_pia", "display_name": "Pia", "xp": 120, "streak": 12},
     {"username": "verb_victor", "display_name": "Victor", "xp": 90, "streak": 8},
     {"username": "grammar_grace", "display_name": "Grace", "xp": 60, "streak": 5},
@@ -50,12 +64,16 @@ LEADERBOARD_USERS = [
 
 def run_seed() -> None:
     with SessionLocal() as session:
-        if session.scalar(select(Course).where(Course.slug == COURSE["slug"])) is not None:
-            return
-        course = _create_course_tree(session)
-        session.flush()
-        _create_demo_user(session, course)
-        _create_leaderboard_users(session)
+        course = session.scalar(select(Course).where(Course.slug == COURSE["slug"]))
+        if course is None:
+            course = _create_course_tree(session)
+            session.flush()
+            _create_demo_user(session, course)
+            _create_leaderboard_users(session)
+        _ensure_speech(session)
+        _ensure_achievements(session)
+        _ensure_weekly_xp(session)
+        _ensure_demo_awards(session)
         session.commit()
 
 
@@ -117,6 +135,8 @@ def _create_exercise(session: Session, lesson: Lesson, data: dict[str, Any], pos
         prompt=data["prompt"],
         instruction=data.get("instruction"),
         explanation=data.get("explanation"),
+        speech_text=data["prompt"],
+        speech_locale="en-US",
         position=position,
     )
     session.add(exercise)
@@ -192,8 +212,6 @@ def _create_demo_user(session: Session, course: Course) -> None:
         )
     )
 
-    # Complete the first three lessons so the demo learner starts mid-path:
-    # both lessons of "Phrases" and the first lesson of "Basics".
     lessons = session.scalars(
         select(Lesson)
         .join(Skill, Lesson.skill_id == Skill.id)
@@ -249,3 +267,54 @@ def _create_leaderboard_users(session: Session) -> None:
                 daily_goal=settings.daily_goal_xp,
             )
         )
+
+
+def _ensure_speech(session: Session) -> None:
+    exercises = session.scalars(select(Exercise).where(Exercise.speech_text.is_(None))).all()
+    for exercise in exercises:
+        exercise.speech_text = exercise.prompt
+        exercise.speech_locale = "en-US"
+
+
+def _ensure_achievements(session: Session) -> None:
+    for definition in ACHIEVEMENT_CATALOG:
+        existing = session.scalar(select(Achievement).where(Achievement.code == definition["code"]))
+        if existing is None:
+            session.add(Achievement(**definition))
+            continue
+        existing.title = definition["title"]
+        existing.description = definition["description"]
+        existing.icon = definition["icon"]
+        existing.category = definition["category"]
+        existing.target = definition["target"]
+        existing.sort_order = definition["sort_order"]
+    session.flush()
+
+
+def _ensure_weekly_xp(session: Session) -> None:
+    now = dt.datetime.now(dt.UTC)
+    start, end = week_bounds(now)
+    for entry in LEADERBOARD_USERS:
+        user = session.scalar(select(User).where(User.username == entry["username"]))
+        if user is None:
+            continue
+        current = session.scalar(
+            select(func.coalesce(func.sum(XpEvent.amount), 0)).where(
+                XpEvent.user_id == user.id,
+                XpEvent.created_at >= start,
+                XpEvent.created_at < end,
+            )
+        )
+        current_xp = int(current) if current is not None else 0
+        missing = entry["xp"] - current_xp
+        if missing > 0:
+            session.add(
+                XpEvent(user_id=user.id, lesson_attempt_id=None, amount=missing, reason="seed")
+            )
+
+
+def _ensure_demo_awards(session: Session) -> None:
+    user = session.scalar(select(User).where(User.email == DEMO_EMAIL))
+    if user is None:
+        return
+    AchievementService(session, SystemClock()).check_and_award(user.id, attempt=None)

@@ -28,7 +28,9 @@ export function MultipleChoiceWidget({ exercise, disabled, onSubmit }: Props) {
 
   return (
     <div>
-      <LessonPrompt>{exercise.prompt}</LessonPrompt>
+      <LessonPrompt speechText={exercise.speech_text} speechLocale={exercise.speech_locale}>
+        {exercise.prompt}
+      </LessonPrompt>
       <div className="choice-grid">
         {exercise.options.map((option, index) => {
           const isSelected = selected === option.id;

@@ -16,6 +16,10 @@ function skill(overrides: Partial<SkillPathItem>): SkillPathItem {
     crown_level: 1,
     lesson_ids: [10, 11],
     next_lesson_id: 11,
+    legendary_completed_lessons: 0,
+    legendary_total_lessons: 2,
+    next_legendary_lesson_id: null,
+    legendary_available: false,
     ...overrides,
   };
 }
@@ -35,5 +39,22 @@ describe("lessonPathForSkill", () => {
 
   it("does not open locked skills", () => {
     expect(lessonPathForSkill(skill({ state: "locked", next_lesson_id: 20 }))).toBeNull();
+  });
+
+  it("opens the next legendary lesson when the skill is complete", () => {
+    expect(
+      lessonPathForSkill(
+        skill({
+          state: "completed",
+          legendary_available: true,
+          next_legendary_lesson_id: 10,
+        }),
+        "legendary",
+      ),
+    ).toBe("/lesson/10?mode=legendary");
+  });
+
+  it("does not open legendary on an incomplete skill", () => {
+    expect(lessonPathForSkill(skill({}), "legendary")).toBeNull();
   });
 });

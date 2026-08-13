@@ -34,6 +34,10 @@ class SkillPathItem(BaseModel):
     lesson_ids: list[int]
     # First incomplete lesson, or the first lesson when the skill is done (practice).
     next_lesson_id: int | None = None
+    legendary_completed_lessons: int = 0
+    legendary_total_lessons: int = 0
+    next_legendary_lesson_id: int | None = None
+    legendary_available: bool = False
 
 
 class UnitPathItem(BaseModel):

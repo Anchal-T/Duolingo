@@ -6,14 +6,8 @@ import Link from "next/link";
 
 import { fetchProfile } from "@/lib/api";
 import type { Profile } from "@/lib/types";
+import { AchievementGrid } from "@/components/gamification/AchievementGrid";
 import { FlameIcon, GemIcon, HeartIcon, StarIcon, XpIcon } from "@/components/ui/icons";
-
-const ACHIEVEMENTS: Record<string, { title: string; detail: string }> = {
-  first_steps: { title: "First Steps", detail: "Earn 10 XP" },
-  xp_hundred: { title: "Century Club", detail: "Earn 100 XP" },
-  streak_three: { title: "On a Roll", detail: "3-day streak" },
-  streak_seven: { title: "Week Warrior", detail: "7-day streak" },
-};
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -75,25 +69,7 @@ export default function ProfilePage() {
       </div>
 
       <h2 style={{ marginTop: 32, fontSize: 22 }}>Achievements</h2>
-      <div style={{ display: "grid", gap: 10 }}>
-        {profile.achievements.length === 0 && (
-          <p style={{ color: "var(--duo-text-light)" }}>Complete lessons to earn achievements.</p>
-        )}
-        {profile.achievements.map((id) => {
-          const item = ACHIEVEMENTS[id] ?? { title: id, detail: "" };
-          return (
-            <div key={id} className="card shop-item">
-              <span style={{ fontSize: 28 }} aria-hidden="true">
-                🏅
-              </span>
-              <div>
-                <div style={{ fontWeight: 800 }}>{item.title}</div>
-                <div style={{ color: "var(--duo-text-light)", fontSize: 14 }}>{item.detail}</div>
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      <AchievementGrid badges={profile.achievements} />
     </div>
   );
 }

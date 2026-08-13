@@ -3,7 +3,8 @@
  *
  * One reducer owns the entire lesson lifecycle instead of several conflicting
  * booleans. The reducer is pure — network calls live in the page/hook, which
- * dispatch actions back here.
+ * dispatch actions back here. The countdown is derived from `deadlineAt`
+ * outside the reducer so we do not tick every second.
  *
  *   loading ──▶ answering ──▶ feedback ──▶ advancing ─┐
  *                  ▲              │                    │
@@ -12,8 +13,10 @@
 
 import type {
   AnswerResult,
+  AttemptMode,
   CompleteResult,
   Exercise,
+  FailureReason,
   LessonStart,
   LessonSummary,
 } from "@/lib/types";
@@ -38,6 +41,10 @@ export interface LessonState {
   total: number;
   hearts: number;
   heartsMax: number;
+  mode: AttemptMode;
+  deadlineAt: string | null;
+  challengeLives: number | null;
+  failureReason: FailureReason | null;
   /** Feedback from the last scored answer. */
   result: AnswerResult | null;
   completion: CompleteResult | null;
@@ -56,6 +63,10 @@ export const initialLessonState: LessonState = {
   total: 0,
   hearts: 0,
   heartsMax: 5,
+  mode: "standard",
+  deadlineAt: null,
+  challengeLives: null,
+  failureReason: null,
   result: null,
   completion: null,
   submitting: false,
@@ -70,22 +81,28 @@ export type LessonAction =
   | { type: "ANSWER_RECEIVED"; payload: AnswerResult }
   | { type: "ADVANCE" }
   | { type: "COMPLETED"; payload: CompleteResult }
+  | { type: "TIME_EXPIRED" }
   | { type: "FAILED"; error: string }
   | { type: "RESTART" };
 
-export function lessonReducer(
-  state: LessonState,
-  action: LessonAction,
-): LessonState {
+function failMessage(mode: AttemptMode, reason: FailureReason | null): string {
+  if (mode === "legendary" && reason === "time_expired") return "Time’s up";
+  if (mode === "legendary" && reason === "out_of_lives") return "Out of challenge lives";
+  return "You ran out of hearts.";
+}
+
+export function lessonReducer(state: LessonState, action: LessonAction): LessonState {
   switch (action.type) {
     case "LOAD_START":
       return { ...initialLessonState, phase: "loading" };
 
     case "LOADED": {
       const { payload, heartsMax } = action;
+      const mode = payload.mode ?? "standard";
+      const failed = payload.status === "failed";
       return {
         ...state,
-        phase: "answering",
+        phase: failed ? "failed" : "answering",
         lesson: payload.lesson,
         attemptId: payload.attempt_id,
         exercises: payload.exercises,
@@ -94,6 +111,11 @@ export function lessonReducer(
         total: payload.total_exercises,
         hearts: payload.starting_hearts,
         heartsMax,
+        mode,
+        deadlineAt: payload.deadline_at,
+        challengeLives: payload.challenge_lives_left,
+        failureReason: payload.failure_reason,
+        error: failed ? failMessage(mode, payload.failure_reason) : null,
       };
     }
 
@@ -113,7 +135,10 @@ export function lessonReducer(
           result,
           hearts: result.hearts_left,
           answered: result.answered,
-          error: "You ran out of hearts.",
+          challengeLives: result.challenge_lives_left,
+          deadlineAt: result.deadline_at ?? state.deadlineAt,
+          failureReason: result.failure_reason,
+          error: failMessage(state.mode, result.failure_reason),
         };
       }
       return {
@@ -123,12 +148,13 @@ export function lessonReducer(
         result,
         hearts: result.hearts_left,
         answered: result.answered,
+        challengeLives: result.challenge_lives_left,
+        deadlineAt: result.deadline_at ?? state.deadlineAt,
       };
     }
 
     case "ADVANCE":
       if (state.currentIndex + 1 >= state.exercises.length) {
-        // Client-side guard; the server is the authority on completion.
         return { ...state, phase: "feedback" };
       }
       return {
@@ -146,6 +172,16 @@ export function lessonReducer(
         hearts: action.payload.hearts_left,
       };
 
+    case "TIME_EXPIRED":
+      if (state.phase === "completed" || state.phase === "failed") return state;
+      return {
+        ...state,
+        phase: "failed",
+        submitting: false,
+        failureReason: "time_expired",
+        error: failMessage("legendary", "time_expired"),
+      };
+
     case "FAILED":
       return { ...state, phase: "failed", submitting: false, error: action.error };
 
@@ -158,6 +194,7 @@ export function lessonReducer(
         result: null,
         completion: null,
         error: null,
+        failureReason: null,
       };
 
     default:

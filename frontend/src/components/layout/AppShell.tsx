@@ -12,7 +12,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const isLesson = pathname.startsWith("/lesson");
 
   if (isLesson) {
-    return <ToastProvider>{children}</ToastProvider>;
+    return <ToastProvider lesson>{children}</ToastProvider>;
   }
 
   return (

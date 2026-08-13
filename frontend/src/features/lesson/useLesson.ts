@@ -1,32 +1,37 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useRef } from "react";
+import { useCallback, useEffect, useReducer, useRef, useState } from "react";
 
 import { completeAttempt, startAttempt, submitAnswer } from "@/lib/api";
-import type { AnswerCommand } from "@/lib/types";
+import { stopSpeech } from "@/lib/speech";
+import { remainingSeconds } from "@/lib/time";
+import type { AnswerCommand, AttemptMode } from "@/lib/types";
 import { initialLessonState, lessonReducer } from "@/features/lesson/lesson-reducer";
 import { useToast } from "@/components/ui/Toast";
 
 /**
  * Owns the lesson state machine and all network calls. React Strict Mode
  * remounts the effect; we reuse the in-flight start promise so only one POST
- * runs.
+ * runs. Countdown is derived from `deadline_at` rather than reducer ticks.
  */
-export function useLesson(lessonId: number, heartsMax = 5) {
+export function useLesson(lessonId: number, mode: AttemptMode = "standard", heartsMax = 5) {
   const [state, dispatch] = useReducer(lessonReducer, initialLessonState);
-  const inflightRef = useRef<{ lessonId: number; promise: ReturnType<typeof startAttempt> } | null>(
-    null,
-  );
+  const inflightRef = useRef<{
+    lessonId: number;
+    mode: AttemptMode;
+    promise: ReturnType<typeof startAttempt>;
+  } | null>(null);
   const { showToast } = useToast();
+  const [nowMs, setNowMs] = useState(() => Date.now());
 
   useEffect(() => {
     let cancelled = false;
     dispatch({ type: "LOAD_START" });
 
     const inflight =
-      inflightRef.current?.lessonId === lessonId
+      inflightRef.current?.lessonId === lessonId && inflightRef.current.mode === mode
         ? inflightRef.current
-        : { lessonId, promise: startAttempt(lessonId) };
+        : { lessonId, mode, promise: startAttempt(lessonId, mode) };
     inflightRef.current = inflight;
 
     inflight.promise
@@ -34,7 +39,7 @@ export function useLesson(lessonId: number, heartsMax = 5) {
         if (!cancelled) dispatch({ type: "LOADED", payload, heartsMax });
       })
       .catch((error: Error) => {
-        if (inflightRef.current?.lessonId === lessonId) {
+        if (inflightRef.current?.lessonId === lessonId && inflightRef.current.mode === mode) {
           inflightRef.current = null;
         }
         if (!cancelled) dispatch({ type: "LOAD_FAILED", error: error.message });
@@ -42,7 +47,30 @@ export function useLesson(lessonId: number, heartsMax = 5) {
     return () => {
       cancelled = true;
     };
-  }, [lessonId, heartsMax]);
+  }, [lessonId, mode, heartsMax]);
+
+  const timed =
+    state.mode === "legendary" &&
+    Boolean(state.deadlineAt) &&
+    state.phase !== "completed" &&
+    state.phase !== "failed" &&
+    state.phase !== "loading";
+
+  useEffect(() => {
+    if (!timed) return;
+    const id = window.setInterval(() => setNowMs(Date.now()), 250);
+    return () => window.clearInterval(id);
+  }, [timed]);
+
+  const remaining = remainingSeconds(state.deadlineAt, nowMs);
+
+  useEffect(() => {
+    if (timed && remaining === 0) dispatch({ type: "TIME_EXPIRED" });
+  }, [timed, remaining]);
+
+  useEffect(() => {
+    stopSpeech();
+  }, [state.currentIndex, state.phase]);
 
   const handleAnswer = useCallback(
     async (command: AnswerCommand) => {
@@ -51,14 +79,14 @@ export function useLesson(lessonId: number, heartsMax = 5) {
       try {
         const result = await submitAnswer(state.attemptId, command);
         dispatch({ type: "ANSWER_RECEIVED", payload: result });
-        if (!result.is_correct && result.status !== "failed") {
+        if (!result.is_correct && result.status !== "failed" && state.mode !== "legendary") {
           showToast("You lost a heart", "danger");
         }
       } catch (error) {
         dispatch({ type: "FAILED", error: (error as Error).message });
       }
     },
-    [state.attemptId, state.submitting, showToast],
+    [state.attemptId, state.submitting, state.mode, showToast],
   );
 
   const handleAdvance = useCallback(() => dispatch({ type: "ADVANCE" }), []);
@@ -69,6 +97,9 @@ export function useLesson(lessonId: number, heartsMax = 5) {
       const result = await completeAttempt(state.attemptId);
       dispatch({ type: "COMPLETED", payload: result });
       showToast(`+${result.xp_awarded} XP · ${result.current_streak} day streak`);
+      for (const badge of result.new_achievements) {
+        showToast(`Badge unlocked: ${badge.title}`);
+      }
     } catch (error) {
       dispatch({ type: "FAILED", error: (error as Error).message });
     }
@@ -76,5 +107,5 @@ export function useLesson(lessonId: number, heartsMax = 5) {
 
   const restart = useCallback(() => dispatch({ type: "RESTART" }), []);
 
-  return { state, handleAnswer, handleAdvance, handleComplete, restart };
+  return { state, remaining, handleAnswer, handleAdvance, handleComplete, restart };
 }

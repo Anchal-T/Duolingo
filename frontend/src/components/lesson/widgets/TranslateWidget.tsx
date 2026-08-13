@@ -27,7 +27,9 @@ export function TranslateWidget({ exercise, disabled, onSubmit }: Props) {
 
   return (
     <div>
-      <LessonPrompt>{exercise.prompt}</LessonPrompt>
+      <LessonPrompt speechText={exercise.speech_text} speechLocale={exercise.speech_locale}>
+        {exercise.prompt}
+      </LessonPrompt>
       <div className="answer-slot">
         {selectedTokens.map((token) => (
           <button key={token.id} type="button" className="chip" disabled={disabled} onClick={() => toggle(token.id)}>

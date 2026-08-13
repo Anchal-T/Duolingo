@@ -7,9 +7,12 @@ payloads with a stable 422.
 
 from __future__ import annotations
 
+import datetime as dt
 from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
+
+from app.schemas.gamification import AchievementBadge
 
 
 class AnswerCommandBase(BaseModel):
@@ -52,6 +55,8 @@ AnswerCommand = Annotated[
 ]
 
 AttemptStatusLiteral = Literal["in_progress", "completed", "failed"]
+AttemptModeLiteral = Literal["standard", "legendary"]
+FailureReasonLiteral = Literal["time_expired", "out_of_lives"]
 
 
 class AnswerResult(BaseModel):
@@ -65,6 +70,9 @@ class AnswerResult(BaseModel):
     total: int
     status: AttemptStatusLiteral
     ready_to_complete: bool = False
+    challenge_lives_left: int | None = None
+    deadline_at: dt.datetime | None = None
+    failure_reason: FailureReasonLiteral | None = None
 
 
 class CompleteResult(BaseModel):
@@ -75,3 +83,5 @@ class CompleteResult(BaseModel):
     total_xp: int
     current_streak: int
     hearts_left: int
+    mode: AttemptModeLiteral = "standard"
+    new_achievements: list[AchievementBadge] = []

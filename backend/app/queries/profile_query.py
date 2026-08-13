@@ -8,10 +8,11 @@ from sqlalchemy.orm import Session
 from app.core.clock import Clock
 from app.core.errors import ConflictError
 from app.models.attempts import LessonProgress
-from app.models.gamification import DailyActivity, UserStats
+from app.models.gamification import DailyActivity
 from app.models.user import User
 from app.schemas.auth import UserPublic
 from app.schemas.gamification import ProfileResponse, TopStats
+from app.services.achievement_service import AchievementService
 from app.services.gamification_service import get_user_stats, user_zone
 
 
@@ -48,18 +49,5 @@ class ProfileQuery:
                 daily_goal_met=goal_met,
             ),
             total_lessons_completed=int(total_lessons or 0),
-            achievements=self._achievements(stats),
+            achievements=AchievementService(self._session, self._clock).catalog_for_user(user.id),
         )
-
-    @staticmethod
-    def _achievements(stats: UserStats) -> list[str]:
-        earned: list[str] = []
-        if stats.xp >= 10:
-            earned.append("first_steps")
-        if stats.xp >= 100:
-            earned.append("xp_hundred")
-        if stats.current_streak >= 3:
-            earned.append("streak_three")
-        if stats.current_streak >= 7:
-            earned.append("streak_seven")
-        return earned

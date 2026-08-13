@@ -152,6 +152,8 @@ class Exercise(Base):
     prompt: Mapped[str] = mapped_column(Text, nullable=False)
     instruction: Mapped[str | None] = mapped_column(Text, nullable=True)
     explanation: Mapped[str | None] = mapped_column(Text, nullable=True)
+    speech_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    speech_locale: Mapped[str | None] = mapped_column(String(16), nullable=True)
     position: Mapped[int] = mapped_column(nullable=False)
 
     lesson: Mapped[Lesson] = relationship(back_populates="exercises")

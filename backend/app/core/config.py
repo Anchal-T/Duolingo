@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     max_hearts: int = 5
     heart_regen_minutes: int = 30
     daily_goal_xp: int = 10
+    legendary_time_seconds: int = 90
+    legendary_lives: int = 3
+    legendary_xp: int = 20
 
     # Seed pipeline
     auto_seed: bool = True

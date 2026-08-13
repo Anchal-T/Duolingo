@@ -5,7 +5,6 @@ from __future__ import annotations
 import datetime as dt
 import uuid
 
-import pytest
 from app.core.config import settings
 from app.db.session import SessionLocal
 from app.models.attempts import LessonProgress
@@ -16,15 +15,6 @@ from sqlalchemy import select
 
 DEMO_EMAIL = "demo@duolingo.app"
 DEMO_PASSWORD = "password123"
-
-
-@pytest.fixture()
-def logged_in_client(client):
-    response = client.post(
-        "/api/v1/auth/login", json={"email": DEMO_EMAIL, "password": DEMO_PASSWORD}
-    )
-    assert response.status_code == 200
-    return client
 
 
 def _lesson_id_for_skill(db, skill_slug: str, position: int = 1) -> int:

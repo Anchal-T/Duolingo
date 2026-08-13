@@ -63,6 +63,9 @@ class PathQuery:
             else []
         )
         completed_lesson_ids = {row.lesson_id for row in progress_rows}
+        legendary_lesson_ids = {
+            row.lesson_id for row in progress_rows if row.legendary_completed_at is not None
+        }
 
         prerequisites_by_skill: dict[int, set[int]] = {}
         for skill in skills:
@@ -106,6 +109,14 @@ class PathQuery:
                     next_lesson_id = lesson_ids[0]
                 else:
                     next_lesson_id = None
+                next_legendary = next(
+                    (
+                        lesson.id
+                        for lesson in ordered_lessons
+                        if lesson.id not in legendary_lesson_ids
+                    ),
+                    lesson_ids[0] if lesson_ids else None,
+                )
                 skill_items.append(
                     SkillPathItem(
                         id=skill.id,
@@ -119,6 +130,12 @@ class PathQuery:
                         crown_level=min(CROWN_CAP, completed_lessons),
                         lesson_ids=lesson_ids,
                         next_lesson_id=next_lesson_id,
+                        legendary_completed_lessons=sum(
+                            1 for lesson in ordered_lessons if lesson.id in legendary_lesson_ids
+                        ),
+                        legendary_total_lessons=total_lessons,
+                        next_legendary_lesson_id=next_legendary if state == "completed" else None,
+                        legendary_available=state == "completed",
                     )
                 )
             unit_items.append(
