@@ -17,7 +17,6 @@ class ExerciseBase(BaseModel):
     id: int
     prompt: str
     instruction: str | None = None
-    explanation: str | None = None
 
 
 class OptionItem(BaseModel):

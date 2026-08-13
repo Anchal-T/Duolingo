@@ -3,71 +3,58 @@
 import { useState } from "react";
 
 import type { FillBlankExercise, TypeAnswerExercise } from "@/lib/types";
-import { Button } from "@/components/ui/Button";
+import { LessonFooter } from "@/components/lesson/LessonFooter";
+import { LessonPrompt } from "@/components/lesson/LessonPrompt";
 
 interface Props {
   exercise: FillBlankExercise | TypeAnswerExercise;
   disabled: boolean;
-  /** Renders the prompt with the input inline (fill-in-the-blank). */
   inline?: boolean;
   onSubmit: (text: string) => void;
 }
 
 export function TextInputWidget({ exercise, disabled, inline = false, onSubmit }: Props) {
   const [text, setText] = useState("");
+  const ready = Boolean(text.trim()) && !disabled;
 
   const input = (
     <input
       value={text}
       onChange={(event) => setText(event.target.value)}
       onKeyDown={(event) => {
-        if (event.key === "Enter" && text.trim() && !disabled) onSubmit(text.trim());
+        if (event.key === "Enter" && ready) onSubmit(text.trim());
       }}
       disabled={disabled}
       autoFocus
       aria-label="Your answer"
       placeholder="Type here…"
-      style={{
-        flex: 1,
-        minWidth: 140,
-        padding: "var(--space-3)",
-        fontSize: 18,
-        fontWeight: 700,
-        borderRadius: "var(--radius-md)",
-        border: "2px solid var(--duo-border)",
-        outline: "none",
-        color: "var(--duo-text)",
-      }}
+      className="answer-input"
     />
   );
+
+  const footer = <LessonFooter disabled={!ready} onCheck={() => onSubmit(text.trim())} />;
 
   if (inline) {
     const [before, after] = splitOnBlank(exercise.prompt);
     return (
       <div>
-        <p style={{ fontSize: 20, lineHeight: 2 }}>
-          {before}
-          {input}
-          {after}
-        </p>
-        <Button
-          disabled={!text.trim() || disabled}
-          onClick={() => onSubmit(text.trim())}
-          style={{ marginTop: "var(--space-4)" }}
-        >
-          Check
-        </Button>
+        <LessonPrompt>
+          <span className="blank-prompt">
+            {before}
+            {input}
+            {after}
+          </span>
+        </LessonPrompt>
+        {footer}
       </div>
     );
   }
 
   return (
     <div>
-      <h2 style={{ fontSize: 22 }}>{exercise.prompt}</h2>
-      <div style={{ display: "flex", gap: "var(--space-3)", margin: "var(--space-5) 0" }}>{input}</div>
-      <Button disabled={!text.trim() || disabled} onClick={() => onSubmit(text.trim())}>
-        Check
-      </Button>
+      <LessonPrompt>{exercise.prompt}</LessonPrompt>
+      {input}
+      {footer}
     </div>
   );
 }

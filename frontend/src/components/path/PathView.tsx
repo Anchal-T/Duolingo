@@ -8,45 +8,61 @@ interface PathViewProps {
   onSkillSelect?: (skill: SkillPathItem) => void;
 }
 
-/** Vertical path with alternating left/right nodes, Duolingo-style. */
+const UNIT_COLORS = ["#58cc02", "#ce82ff", "#1cb0f6", "#ff9600"];
+const OFFSETS = [0, 48, 80, 48, 0, -48, -80, -48];
+
 export function PathView({ units, onSkillSelect }: PathViewProps) {
+  const startSkillId = units.flatMap((unit) => unit.skills).find((skill) => skill.state === "available")?.id;
   let nodeIndex = 0;
+
   return (
-    <div style={{ maxWidth: 320, margin: "0 auto", padding: "var(--space-5) 0" }}>
-      {units.map((unit) => (
-        <section key={unit.id} aria-label={unit.title}>
-          <h2 style={{ textAlign: "center", margin: "var(--space-6) 0 var(--space-3)" }}>
-            {unit.title}
-          </h2>
-          {unit.description && (
-            <p style={{ textAlign: "center", color: "var(--duo-text-light)", marginTop: -8 }}>
-              {unit.description}
-            </p>
-          )}
-          <div
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: "var(--space-5)",
-              marginTop: "var(--space-5)",
-            }}
-          >
-            {unit.skills.map((skill) => {
-              const offset = nodeIndex % 2 === 0 ? "translateX(-70px)" : "translateX(70px)";
-              nodeIndex += 1;
-              return (
-                <div
-                  key={skill.id}
-                  style={{ transform: offset, position: "relative" }}
-                >
-                  <PathNode skill={skill} onSelect={onSkillSelect} />
+    <div className="path-wrap">
+      {units.map((unit, unitIndex) => {
+        const accent = UNIT_COLORS[unitIndex % UNIT_COLORS.length];
+        return (
+          <section key={unit.id} aria-label={unit.title}>
+            <div className="unit-banner" style={{ background: accent }}>
+              <div>
+                <div className="unit-kicker">
+                  SECTION {unit.position}, UNIT {unit.position}
                 </div>
-              );
-            })}
-          </div>
-        </section>
-      ))}
+                <h2>{unit.title}</h2>
+              </div>
+              <span className="guidebook-btn" aria-hidden="true">
+                📖
+              </span>
+            </div>
+            <div className="path-column">
+              {unit.skills.map((skill) => {
+                const offset = OFFSETS[nodeIndex % OFFSETS.length];
+                const showStart = skill.id === startSkillId;
+                nodeIndex += 1;
+                return (
+                  <div
+                    key={skill.id}
+                    className="path-stop"
+                    style={{ transform: `translateX(${offset}px)` }}
+                  >
+                    <PathNode
+                      skill={skill}
+                      accent={accent}
+                      bubbleSide={offset > 0 ? "left" : "right"}
+                      showStart={showStart}
+                      onSelect={onSkillSelect}
+                    />
+                    <div className="path-label">
+                      <div className="path-title">{skill.title}</div>
+                      <div className="path-meta">
+                        {skill.state === "locked" ? "Locked" : `${skill.completed_lessons}/${skill.total_lessons}`}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }

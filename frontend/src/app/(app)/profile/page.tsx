@@ -1,10 +1,19 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
+import Link from "next/link";
 
 import { fetchProfile } from "@/lib/api";
 import type { Profile } from "@/lib/types";
 import { FlameIcon, GemIcon, HeartIcon, StarIcon, XpIcon } from "@/components/ui/icons";
+
+const ACHIEVEMENTS: Record<string, { title: string; detail: string }> = {
+  first_steps: { title: "First Steps", detail: "Earn 10 XP" },
+  xp_hundred: { title: "Century Club", detail: "Earn 100 XP" },
+  streak_three: { title: "On a Roll", detail: "3-day streak" },
+  streak_seven: { title: "Week Warrior", detail: "7-day streak" },
+};
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -18,100 +27,104 @@ export default function ProfilePage() {
 
   if (error) {
     return (
-      <main style={{ padding: "var(--space-7)", textAlign: "center" }}>
+      <div className="page" style={{ textAlign: "center" }}>
         <h2>Could not load profile</h2>
         <p>{error}</p>
-      </main>
+      </div>
     );
   }
 
   if (!profile) {
     return (
-      <main style={{ padding: "var(--space-7)", textAlign: "center" }} aria-busy="true">
+      <div className="page" style={{ textAlign: "center" }} aria-busy="true">
         Loading…
-      </main>
+      </div>
     );
   }
 
   const { user, stats } = profile;
 
   return (
-    <main style={{ maxWidth: 640, margin: "0 auto", padding: "var(--space-5)" }}>
-      <div style={{ textAlign: "center", marginBottom: "var(--space-6)" }}>
-        <div
-          style={{
-            width: 96,
-            height: 96,
-            margin: "0 auto",
-            borderRadius: "50%",
-            background: "var(--duo-yellow)",
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            fontSize: 44,
-          }}
-        >
+    <div className="page">
+      <div className="profile-hero">
+        <div className="profile-avatar" aria-hidden="true">
           🦉
         </div>
-        <h1>{user.display_name}</h1>
-        <p style={{ color: "var(--duo-text-light)" }}>@{user.username}</p>
+        <h1 style={{ marginBottom: 4 }}>{user.display_name}</h1>
+        <p style={{ color: "var(--duo-text-light)", fontWeight: 700, margin: 0 }}>@{user.username}</p>
+        <p style={{ marginTop: 12 }}>
+          <Link href="/settings" className="rail-link">
+            Settings
+          </Link>
+        </p>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "var(--space-3)" }}>
-        <StatCard icon={<FlameIcon />} label="Streak" value={`${stats.streak} days`} />
-        <StatCard icon={<XpIcon />} label="Total XP" value={`${stats.total_xp}`} />
-        <StatCard icon={<HeartIcon />} label="Hearts" value={`${stats.hearts}/${stats.hearts_max}`} />
-        <StatCard icon={<GemIcon />} label="Gems" value={`${stats.gems}`} />
-        <StatCard icon={<StarIcon />} label="Lessons" value={`${profile.total_lessons_completed}`} />
+      <h2 style={{ fontSize: 22 }}>Overview</h2>
+      <div className="stat-grid">
+        <StatCard icon={<FlameIcon />} label="Day streak" value={`${stats.streak}`} accent="var(--duo-orange)" />
+        <StatCard icon={<XpIcon />} label="Total XP" value={`${stats.total_xp}`} accent="var(--duo-green)" />
+        <StatCard icon={<HeartIcon />} label="Hearts" value={`${stats.hearts}/${stats.hearts_max}`} accent="var(--duo-red)" />
+        <StatCard icon={<GemIcon />} label="Gems" value={`${stats.gems}`} accent="var(--duo-blue)" />
+        <StatCard icon={<StarIcon />} label="Lessons" value={`${profile.total_lessons_completed}`} accent="var(--duo-yellow)" />
         <StatCard
           icon={<FlameIcon />}
           label="Daily goal"
-          value={`${stats.daily_xp}/${stats.daily_goal} XP${stats.daily_goal_met ? " ✓" : ""}`}
+          value={`${stats.daily_xp}/${stats.daily_goal}`}
+          accent="var(--duo-purple)"
         />
       </div>
 
-      <h2 style={{ marginTop: "var(--space-6)" }}>Achievements</h2>
-      <div style={{ display: "flex", gap: "var(--space-2)", flexWrap: "wrap" }}>
+      <h2 style={{ marginTop: 32, fontSize: 22 }}>Achievements</h2>
+      <div style={{ display: "grid", gap: 10 }}>
         {profile.achievements.length === 0 && (
           <p style={{ color: "var(--duo-text-light)" }}>Complete lessons to earn achievements.</p>
         )}
-        {profile.achievements.map((achievement) => (
-          <span
-            key={achievement}
-            style={{
-              padding: "var(--space-2) var(--space-3)",
-              borderRadius: "var(--radius-md)",
-              background: "var(--duo-bg-muted)",
-              border: "2px solid var(--duo-border)",
-              fontWeight: 700,
-            }}
-          >
-            {achievement}
-          </span>
-        ))}
+        {profile.achievements.map((id) => {
+          const item = ACHIEVEMENTS[id] ?? { title: id, detail: "" };
+          return (
+            <div key={id} className="card shop-item">
+              <span style={{ fontSize: 28 }} aria-hidden="true">
+                🏅
+              </span>
+              <div>
+                <div style={{ fontWeight: 800 }}>{item.title}</div>
+                <div style={{ color: "var(--duo-text-light)", fontSize: 14 }}>{item.detail}</div>
+              </div>
+            </div>
+          );
+        })}
       </div>
-    </main>
+    </div>
   );
 }
 
-function StatCard({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+function StatCard({
+  icon,
+  label,
+  value,
+  accent,
+}: {
+  icon: ReactNode;
+  label: string;
+  value: string;
+  accent: string;
+}) {
   return (
-    <div
-      style={{
-        padding: "var(--space-4)",
-        borderRadius: "var(--radius-md)",
-        background: "var(--duo-bg-muted)",
-        display: "flex",
-        alignItems: "center",
-        gap: "var(--space-3)",
-      }}
-    >
+    <div className="card stat-card" style={{ borderColor: accent }}>
       {icon}
       <div>
-        <div style={{ fontSize: 12, color: "var(--duo-text-light)", textTransform: "uppercase", letterSpacing: 0.5 }}>
+        <div
+          style={{
+            fontSize: 12,
+            color: "var(--duo-text-light)",
+            textTransform: "uppercase",
+            letterSpacing: 0.5,
+            fontWeight: 800,
+          }}
+        >
           {label}
         </div>
-        <b style={{ fontSize: 16 }}>{value}</b>
+        <b style={{ fontSize: 20 }}>{value}</b>
       </div>
     </div>
   );

@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 import { fetchProfile } from "@/lib/api";
 import type { TopStats } from "@/lib/types";
-import { FlameIcon, GemIcon, HeartIcon, XpIcon } from "@/components/ui/icons";
+import { FlameIcon, GearIcon, GemIcon, HeartIcon } from "@/components/ui/icons";
 
 const EMPTY_STATS: TopStats = {
   streak: 0,
@@ -25,21 +25,12 @@ export function TopBar() {
     fetchProfile()
       .then((profile) => setStats(profile.stats))
       .catch(() => {
-        // The app shell is still usable; stats render as zeroes.
+        // Shell still works if stats fail to load.
       });
   }, []);
 
   return (
-    <header
-      style={{
-        position: "sticky",
-        top: 0,
-        zIndex: 20,
-        background: "var(--duo-bg)",
-        borderBottom: "2px solid var(--duo-border)",
-        height: "var(--top-bar-height)",
-      }}
-    >
+    <header className="top-bar">
       <div
         style={{
           maxWidth: "var(--max-content-width)",
@@ -48,40 +39,39 @@ export function TopBar() {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "0 var(--space-4)",
-          gap: "var(--space-4)",
+          padding: "0 20px",
+          gap: 16,
         }}
       >
-        <Link href="/learn" style={{ fontSize: 22, fontWeight: 900, color: "var(--duo-green)" }}>
-          Duolingo
+        <Link
+          href="/learn"
+          className="hide-desktop-logo"
+          style={{ fontSize: 22, fontWeight: 900, color: "var(--duo-green)" }}
+        >
+          duolingo
         </Link>
-
-        <nav aria-label="Stats" style={{ display: "flex", alignItems: "center", gap: "var(--space-4)" }}>
-          <span title="Streak" style={statStyle}>
+        <nav aria-label="Stats" className="top-bar-stats" style={{ display: "flex", alignItems: "center", gap: 20, marginLeft: "auto" }}>
+          <span className="stat-chip" title="Spanish">
+            <span aria-hidden="true">🇪🇸</span>
+            <span className="hide-sm">ES</span>
+          </span>
+          <span className="stat-chip" title="Streak" style={{ color: "var(--duo-orange)" }}>
             <FlameIcon />
             <b>{stats.streak}</b>
           </span>
-          <span title="Total XP" style={statStyle}>
-            <XpIcon />
-            <b>{stats.total_xp}</b>
-          </span>
-          <span title="Hearts" style={statStyle}>
-            <HeartIcon filled={stats.hearts > 0} />
-            <b>{stats.hearts}</b>
-          </span>
-          <span title="Gems" style={statStyle}>
+          <span className="stat-chip" title="Gems" style={{ color: "var(--duo-blue)" }}>
             <GemIcon />
             <b>{stats.gems}</b>
           </span>
+          <span className="stat-chip" title="Hearts" style={{ color: "var(--duo-red)" }}>
+            <HeartIcon filled={stats.hearts > 0} />
+            <b>{stats.hearts}</b>
+          </span>
+          <Link href="/settings" aria-label="Settings" style={{ display: "flex" }}>
+            <GearIcon />
+          </Link>
         </nav>
       </div>
     </header>
   );
 }
-
-const statStyle: React.CSSProperties = {
-  display: "inline-flex",
-  alignItems: "center",
-  gap: 4,
-  color: "var(--duo-text)",
-};

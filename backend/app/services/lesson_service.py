@@ -76,7 +76,17 @@ class LessonService:
             starting_hearts=hearts,
         )
         self._session.add(attempt)
-        self._session.flush()
+        try:
+            self._session.flush()
+        except IntegrityError:
+            # Concurrent retry of the same request_id (React Strict Mode).
+            self._session.rollback()
+            raced = self._session.scalar(
+                select(LessonAttempt).where(LessonAttempt.client_request_id == request_id)
+            )
+            if raced is None or raced.user_id != user_id:
+                raise ConflictError("Could not start this lesson") from None
+            return self._serialize_attempt(raced)
         return self._serialize_attempt(attempt)
 
     def get_attempt(self, user_id: int, attempt_id: int) -> LessonStartResponse:
@@ -250,7 +260,6 @@ def serialize_exercise(exercise: Exercise) -> ExercisePayload:
         "id": exercise.id,
         "prompt": exercise.prompt,
         "instruction": exercise.instruction,
-        "explanation": exercise.explanation,
     }
     if exercise.type is ExerciseType.MULTIPLE_CHOICE:
         return MultipleChoiceExercise(

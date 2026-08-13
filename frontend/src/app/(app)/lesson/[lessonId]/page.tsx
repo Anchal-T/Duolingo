@@ -6,6 +6,7 @@ import { useParams } from "next/navigation";
 import { refillHearts } from "@/lib/api";
 import { ExerciseRenderer } from "@/components/lesson/ExerciseRenderer";
 import { FeedbackBar } from "@/components/lesson/FeedbackBar";
+import { LessonFooter } from "@/components/lesson/LessonFooter";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -16,7 +17,6 @@ export default function LessonPage() {
   const { lessonId } = useParams<{ lessonId: string }>();
   const { state, handleAnswer, handleAdvance, handleComplete } = useLesson(Number(lessonId));
 
-  // Out-of-hearts: mock a practice session to refill, then start fresh.
   const handlePracticeRefill = async () => {
     await refillHearts();
     window.location.reload();
@@ -24,22 +24,57 @@ export default function LessonPage() {
 
   if (state.phase === "loading") {
     return (
-      <main style={{ padding: "var(--space-7)", textAlign: "center" }} aria-busy="true">
-        Loading lesson…
-      </main>
+      <div className="lesson-screen" aria-busy="true">
+        <p className="lesson-loading">Loading lesson…</p>
+      </div>
     );
   }
 
   if (state.phase === "failed" && !state.result && !state.completion) {
-    // Failed to load or a terminal error before scoring anything.
     return (
-      <main style={{ padding: "var(--space-7)", textAlign: "center" }}>
+      <div className="lesson-screen lesson-centered">
         <h2>Something went wrong</h2>
         <p>{state.error}</p>
         <Link href="/learn">
           <Button variant="secondary">Back to path</Button>
         </Link>
-      </main>
+      </div>
+    );
+  }
+
+  if (state.phase === "completed" && state.completion) {
+    return (
+      <div className="lesson-complete">
+        <div className="lesson-complete-body animate-bounce-in">
+          <div className="lesson-complete-owl" aria-hidden="true">
+            🎉
+          </div>
+          <h1>Lesson complete!</h1>
+          <div className="complete-stats">
+            <div className="complete-stat is-xp">
+              <small>Total XP</small>
+              <b>+{state.completion.xp_awarded}</b>
+            </div>
+            <div className="complete-stat is-streak">
+              <small>Streak</small>
+              <b>{state.completion.current_streak} 🔥</b>
+            </div>
+            <div className="complete-stat is-score">
+              <small>Score</small>
+              <b>
+                {state.completion.score}/{state.total}
+              </b>
+            </div>
+          </div>
+        </div>
+        <div className="lesson-footer">
+          <div className="lesson-footer-inner">
+            <Link href="/learn" className="btn btn-primary lesson-check">
+              Continue
+            </Link>
+          </div>
+        </div>
+      </div>
     );
   }
 
@@ -47,94 +82,57 @@ export default function LessonPage() {
   const progress = state.total > 0 ? state.answered / state.total : 0;
 
   return (
-    <main style={{ maxWidth: 640, margin: "0 auto", padding: "var(--space-5)" }}>
-      {/* Header: progress + hearts */}
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-4)", marginBottom: "var(--space-6)" }}>
-        <Link href="/learn" aria-label="Quit lesson" style={{ fontSize: 20, color: "var(--duo-text-light)" }}>
+    <div className="lesson-screen">
+      <div className="lesson-top">
+        <Link href="/learn" aria-label="Quit lesson" className="lesson-quit">
           ✕
         </Link>
-        <div style={{ flex: 1 }}>
-          <ProgressBar value={progress} />
+        <div className="lesson-progress">
+          <ProgressBar value={progress} height={16} />
         </div>
-        <span aria-label={`${state.hearts} hearts`} style={{ display: "inline-flex", alignItems: "center", gap: 4 }}>
+        <span aria-label={`${state.hearts} hearts`} className="stat-chip" style={{ color: "var(--duo-red)" }}>
           <HeartIcon color={state.hearts > 0 ? "var(--duo-red)" : "var(--duo-text-light)"} filled={state.hearts > 0} />
           <b>{state.hearts}</b>
         </span>
       </div>
 
-      {/* Exercise / feedback area */}
-      <div key={exercise?.id} className="animate-slide-up">
-        {state.phase === "answering" && exercise && (
-          <ExerciseRenderer
-            exercise={exercise}
-            disabled={state.submitting}
-            onSubmit={handleAnswer}
-          />
-        )}
-
-        {/* Edge case: all exercises answered but completion not yet confirmed
-            (e.g. a refresh after the final answer). Offer the completion call. */}
-        {state.phase === "answering" &&
-          !exercise &&
-          state.answered >= state.total &&
-          state.attemptId !== null && (
-            <div style={{ textAlign: "center", paddingTop: "var(--space-6)" }}>
-              <h2>All exercises answered</h2>
-              <Button onClick={() => void handleComplete()} disabled={state.submitting}>
-                Complete lesson
-              </Button>
-            </div>
+      <div className="lesson-body">
+        <div key={exercise?.id} className="animate-slide-up">
+          {state.phase === "answering" && exercise && (
+            <ExerciseRenderer exercise={exercise} disabled={state.submitting} onSubmit={handleAnswer} />
           )}
 
-        {state.phase === "feedback" && state.result && (
-          <>
-            <FeedbackBar result={state.result} />
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "var(--space-5)" }}>
-              <Button
-                onClick={() =>
-                  state.result?.ready_to_complete ? void handleComplete() : handleAdvance()
-                }
-              >
-                Continue
-              </Button>
+          {state.phase === "answering" && !exercise && state.answered >= state.total && state.attemptId !== null && (
+            <div className="lesson-centered">
+              <h2>All exercises answered</h2>
+              <LessonFooter disabled={state.submitting} label="Continue" onCheck={() => void handleComplete()} />
             </div>
-          </>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* Lesson complete modal */}
-      <Modal open={state.phase === "completed"}>
-        {state.completion && (
-          <div style={{ textAlign: "center" }}>
-            <div style={{ fontSize: 56 }}>🎉</div>
-            <h2>Lesson complete!</h2>
-            <p style={{ fontSize: 20 }}>
-              <b>+{state.completion.xp_awarded} XP</b>
-            </p>
-            <p>
-              Score {state.completion.score}/{state.total} · Streak {state.completion.current_streak} 🔥
-            </p>
-            <Link href="/learn" style={{ display: "block", marginTop: "var(--space-5)" }}>
-              <Button>Continue</Button>
-            </Link>
-          </div>
-        )}
-      </Modal>
+      {state.phase === "feedback" && state.result && (
+        <FeedbackBar
+          result={state.result}
+          onContinue={() => (state.result?.ready_to_complete ? void handleComplete() : handleAdvance())}
+        />
+      )}
 
-      {/* Out of hearts modal */}
       <Modal open={state.phase === "failed" && Boolean(state.result)}>
-        <div style={{ textAlign: "center" }}>
-          <div style={{ fontSize: 56 }}>💔</div>
+        <div className="hearts-empty">
+          <div className="hearts-empty-icon" aria-hidden="true">
+            💔
+          </div>
           <h2>You ran out of hearts</h2>
           <p>Hearts regenerate over time, or practice to refill instantly.</p>
-          <div style={{ display: "flex", gap: "var(--space-3)", justifyContent: "center", marginTop: "var(--space-5)" }}>
+          <div className="hearts-empty-actions">
             <Link href="/learn">
               <Button variant="secondary">Back to path</Button>
             </Link>
-            <Button onClick={handlePracticeRefill}>Practice to refill ❤️</Button>
+            <Button onClick={handlePracticeRefill}>Practice to refill</Button>
           </div>
         </div>
       </Modal>
-    </main>
+    </div>
   );
 }

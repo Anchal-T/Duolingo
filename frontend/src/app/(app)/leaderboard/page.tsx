@@ -15,37 +15,43 @@ export default function LeaderboardPage() {
       .catch((err: Error) => setError(err.message));
   }, []);
 
+  const demoteFrom = data && data.entries.length > 5 ? data.entries.length - 2 : null;
+
   return (
-    <main style={{ maxWidth: 640, margin: "0 auto", padding: "var(--space-5)" }}>
-      <h1 style={{ textAlign: "center" }}>Leaderboard</h1>
+    <div className="page">
+      <div className="lb-hero">
+        <div style={{ fontSize: 48 }} aria-hidden="true">
+          🏆
+        </div>
+        <h1 style={{ margin: "8px 0 4px" }}>Ruby League</h1>
+        <p style={{ color: "var(--duo-text-light)", fontWeight: 700, margin: 0 }}>This week’s top learners</p>
+      </div>
       {error && <p style={{ textAlign: "center", color: "var(--duo-red)" }}>{error}</p>}
       {!data && !error && <p style={{ textAlign: "center" }}>Loading…</p>}
       {data && (
-        <ol style={{ listStyle: "none", padding: 0, display: "flex", flexDirection: "column", gap: "var(--space-2)" }}>
-          {data.entries.map((entry) => (
-            <li
-              key={entry.user_id}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "var(--space-3)",
-                padding: "var(--space-3) var(--space-4)",
-                borderRadius: "var(--radius-md)",
-                background: entry.is_me ? "#e7f6ff" : "var(--duo-bg-muted)",
-                border: entry.is_me ? "2px solid var(--duo-blue)" : "none",
-              }}
-            >
-              <b style={{ width: 32 }}>{entry.rank}</b>
-              <span style={{ flex: 1, fontWeight: 700 }}>
-                {entry.display_name}
-                {entry.is_me && <small style={{ color: "var(--duo-blue)", marginLeft: 8 }}>(you)</small>}
-              </span>
-              <span title="Streak">🔥 {entry.current_streak}</span>
-              <b>{entry.total_xp} XP</b>
-            </li>
-          ))}
+        <ol className="lb-list">
+          {data.entries.map((entry) => {
+            const zone =
+              entry.rank <= 3 ? " is-top" : demoteFrom !== null && entry.rank >= demoteFrom ? " is-demote" : "";
+            return (
+              <li key={entry.user_id} className={`card lb-row${entry.is_me ? " is-me" : ""}${zone}`}>
+                <b style={{ width: 28, color: entry.rank <= 3 ? "var(--duo-orange)" : "var(--duo-text-light)" }}>
+                  {entry.rank}
+                </b>
+                <span className="lb-avatar" aria-hidden="true">
+                  🦉
+                </span>
+                <span style={{ flex: 1, fontWeight: 800 }}>
+                  {entry.display_name}
+                  {entry.is_me && <small style={{ color: "var(--duo-blue)", marginLeft: 8 }}>you</small>}
+                </span>
+                <span style={{ color: "var(--duo-orange)", fontWeight: 800 }}>{entry.current_streak} 🔥</span>
+                <b>{entry.total_xp} XP</b>
+              </li>
+            );
+          })}
         </ol>
       )}
-    </main>
+    </div>
   );
 }

@@ -90,6 +90,22 @@ class PathQuery:
                     state = "available"
                 else:
                     state = "locked"
+                ordered_lessons = sorted(skill.lessons, key=lambda lesson_row: lesson_row.position)
+                lesson_ids = [lesson.id for lesson in ordered_lessons]
+                next_incomplete = next(
+                    (
+                        lesson.id
+                        for lesson in ordered_lessons
+                        if lesson.id not in completed_lesson_ids
+                    ),
+                    None,
+                )
+                if next_incomplete is not None:
+                    next_lesson_id = next_incomplete
+                elif lesson_ids:
+                    next_lesson_id = lesson_ids[0]
+                else:
+                    next_lesson_id = None
                 skill_items.append(
                     SkillPathItem(
                         id=skill.id,
@@ -101,12 +117,8 @@ class PathQuery:
                         completed_lessons=completed_lessons,
                         total_lessons=total_lessons,
                         crown_level=min(CROWN_CAP, completed_lessons),
-                        lesson_ids=[
-                            lesson.id
-                            for lesson in sorted(
-                                skill.lessons, key=lambda lesson_row: lesson_row.position
-                            )
-                        ],
+                        lesson_ids=lesson_ids,
+                        next_lesson_id=next_lesson_id,
                     )
                 )
             unit_items.append(

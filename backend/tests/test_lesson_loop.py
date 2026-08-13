@@ -8,6 +8,7 @@ import uuid
 import pytest
 from app.core.config import settings
 from app.db.session import SessionLocal
+from app.models.attempts import LessonProgress
 from app.models.content import Exercise, ExerciseType, Lesson, Skill
 from app.models.user import User
 from app.services.gamification_service import get_user_stats
@@ -92,6 +93,21 @@ def test_course_path_states(logged_in_client, db) -> None:
     assert states["travel"] == "locked"
     assert path["units"][0]["skills"][0]["crown_level"] == 2
 
+    skills = {skill["slug"]: skill for unit in path["units"] for skill in unit["skills"]}
+    phrases_lessons = skills["phrases"]["lesson_ids"]
+    basics_lessons = skills["basics"]["lesson_ids"]
+    assert skills["phrases"]["next_lesson_id"] == phrases_lessons[0]
+    assert skills["basics"]["completed_lessons"] == 1
+    assert skills["basics"]["next_lesson_id"] == basics_lessons[1]
+    demo = db.scalar(select(User).where(User.email == DEMO_EMAIL))
+    assert demo is not None
+    completed_ids = set(
+        db.scalars(
+            select(LessonProgress.lesson_id).where(LessonProgress.user_id == demo.id)
+        ).all()
+    )
+    assert skills["basics"]["next_lesson_id"] not in completed_ids
+
 
 def test_path_requires_auth(client) -> None:
     assert client.get("/api/v1/courses/1/path").status_code == 401
@@ -117,6 +133,7 @@ def test_start_lesson_returns_sanitized_exercises(logged_in_client, db) -> None:
 
     exercise_types = {exercise["type"] for exercise in body["exercises"]}
     assert ExerciseType.MULTIPLE_CHOICE.value in exercise_types
+    assert all(exercise.get("explanation") in (None, "") for exercise in body["exercises"])
 
 
 def test_start_lesson_is_idempotent(logged_in_client, db) -> None:

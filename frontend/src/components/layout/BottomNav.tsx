@@ -2,54 +2,67 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import type { ComponentType } from "react";
 
-import { FlameIcon, GemIcon, StarIcon, XpIcon } from "@/components/ui/icons";
+import { HomeIcon, ProfileIcon, ShopIcon, TrophyIcon } from "@/components/ui/icons";
 
-const ITEMS = [
-  { href: "/learn", label: "Learn", Icon: FlameIcon },
-  { href: "/leaderboard", label: "Leaderboard", Icon: XpIcon },
-  { href: "/profile", label: "Profile", Icon: StarIcon },
-  { href: "/shop", label: "Shop", Icon: GemIcon },
+const ITEMS: {
+  href: string;
+  label: string;
+  color: string;
+  Icon: ComponentType<{ size?: number; color?: string }>;
+}[] = [
+  { href: "/learn", label: "Learn", color: "var(--duo-green)", Icon: HomeIcon },
+  { href: "/leaderboard", label: "Leaderboards", color: "var(--duo-orange)", Icon: TrophyIcon },
+  { href: "/profile", label: "Profile", color: "var(--duo-red)", Icon: ProfileIcon },
+  { href: "/shop", label: "Shop", color: "var(--duo-pink)", Icon: ShopIcon },
 ];
 
-export function BottomNav() {
-  const pathname = usePathname();
+function isActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
 
+export function SideNav() {
+  const pathname = usePathname();
   return (
-    <nav
-      aria-label="Primary"
-      style={{
-        position: "fixed",
-        bottom: 0,
-        left: 0,
-        right: 0,
-        height: "var(--bottom-nav-height)",
-        background: "var(--duo-bg)",
-        borderTop: "2px solid var(--duo-border)",
-        display: "flex",
-        justifyContent: "space-around",
-        alignItems: "center",
-        zIndex: 20,
-      }}
-    >
-      {ITEMS.map(({ href, label, Icon }) => {
-        const active = pathname === href || pathname.startsWith(`${href}/`);
+    <nav className="side-nav" aria-label="Primary">
+      <Link href="/learn" className="side-logo">
+        duolingo
+      </Link>
+      {ITEMS.map(({ href, label, color, Icon }) => {
+        const active = isActive(pathname, href);
         return (
           <Link
             key={href}
             href={href}
+            className="nav-item"
             aria-current={active ? "page" : undefined}
-            style={{
-              display: "flex",
-              flexDirection: "column",
-              alignItems: "center",
-              gap: 2,
-              fontSize: 11,
-              fontWeight: active ? 900 : 600,
-              color: active ? "var(--duo-blue)" : "var(--duo-text-light)",
-            }}
+            style={active ? { color } : undefined}
           >
-            <Icon color={active ? "var(--duo-blue)" : "var(--duo-text-light)"} />
+            <Icon size={32} color={active ? color : "var(--duo-text-light)"} />
+            {label}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}
+
+export function BottomNav() {
+  const pathname = usePathname();
+  return (
+    <nav className="bottom-nav" aria-label="Primary">
+      {ITEMS.map(({ href, label, color, Icon }) => {
+        const active = isActive(pathname, href);
+        return (
+          <Link
+            key={href}
+            href={href}
+            className="nav-item"
+            aria-current={active ? "page" : undefined}
+            style={active ? { color } : undefined}
+          >
+            <Icon size={26} color={active ? color : "var(--duo-text-light)"} />
             {label}
           </Link>
         );

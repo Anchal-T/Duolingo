@@ -3,7 +3,8 @@
 import { useMemo, useState } from "react";
 
 import type { MatchPairsAnswer, MatchPairsExercise, PairAnswer } from "@/lib/types";
-import { Button } from "@/components/ui/Button";
+import { LessonFooter } from "@/components/lesson/LessonFooter";
+import { LessonPrompt } from "@/components/lesson/LessonPrompt";
 
 interface Props {
   exercise: MatchPairsExercise;
@@ -33,16 +34,9 @@ export function MatchPairsWidget({ exercise, disabled, onSubmit }: Props) {
 
   return (
     <div>
-      <h2 style={{ fontSize: 22 }}>{exercise.prompt}</h2>
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "1fr 1fr",
-          gap: "var(--space-5)",
-          margin: "var(--space-5) 0",
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+      <LessonPrompt>{exercise.prompt}</LessonPrompt>
+      <div className="match-grid">
+        <div className="match-col">
           {exercise.left_items.map((item) => {
             const matched = matches[item.id] !== undefined;
             const selected = selectedLeft === item.id;
@@ -50,29 +44,25 @@ export function MatchPairsWidget({ exercise, disabled, onSubmit }: Props) {
               <button
                 key={item.id}
                 type="button"
+                className={`tile${selected ? " tile-selected" : ""}${matched ? " is-used" : ""}`}
                 disabled={disabled || matched}
                 onClick={() => pickLeft(item.id)}
-                style={{
-                  ...pairStyle,
-                  border: selected ? "3px solid var(--duo-blue)" : "2px solid var(--duo-border)",
-                  opacity: matched ? 0.4 : 1,
-                }}
               >
                 {item.text}
               </button>
             );
           })}
         </div>
-        <div style={{ display: "flex", flexDirection: "column", gap: "var(--space-3)" }}>
+        <div className="match-col">
           {rightItems.map((item) => {
             const used = Object.values(matches).includes(item.id);
             return (
               <button
                 key={item.id}
                 type="button"
+                className={`tile${used ? " is-used" : ""}`}
                 disabled={disabled || used}
                 onClick={() => pickRight(item.id)}
-                style={{ ...pairStyle, opacity: used ? 0.4 : 1 }}
               >
                 {item.text}
               </button>
@@ -80,9 +70,10 @@ export function MatchPairsWidget({ exercise, disabled, onSubmit }: Props) {
           })}
         </div>
       </div>
-      <Button
+      <LessonFooter
         disabled={!allMatched || disabled}
-        onClick={() =>
+        label={allMatched ? "Check" : `Match ${matchedCount}/${exercise.left_items.length}`}
+        onCheck={() =>
           onSubmit({
             type: "match_pairs",
             exercise_id: exercise.id,
@@ -92,21 +83,10 @@ export function MatchPairsWidget({ exercise, disabled, onSubmit }: Props) {
             })),
           })
         }
-      >
-        {allMatched ? "Check" : `Match ${matchedCount}/${exercise.left_items.length}`}
-      </Button>
+      />
     </div>
   );
 }
-
-const pairStyle: React.CSSProperties = {
-  padding: "var(--space-3)",
-  borderRadius: "var(--radius-md)",
-  background: "var(--duo-bg)",
-  fontWeight: 700,
-  color: "var(--duo-text)",
-  fontSize: 15,
-};
 
 function shuffle<T>(items: T[]): T[] {
   const copy = [...items];

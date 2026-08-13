@@ -11,8 +11,8 @@ const start: LessonStart = {
   attempt_id: 7,
   lesson: { id: 1, title: "Greetings", position: 1, xp_reward: 10 },
   exercises: [
-    { id: 1, type: "multiple_choice", prompt: "p", instruction: null, explanation: null, options: [{ id: 1, text: "A" }] },
-    { id: 2, type: "type_answer", prompt: "p2", instruction: null, explanation: null },
+    { id: 1, type: "multiple_choice", prompt: "p", instruction: null, options: [{ id: 1, text: "A" }] },
+    { id: 2, type: "type_answer", prompt: "p2", instruction: null },
   ],
   total_exercises: 2,
   starting_hearts: 5,

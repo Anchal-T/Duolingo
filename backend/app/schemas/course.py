@@ -32,6 +32,8 @@ class SkillPathItem(BaseModel):
     crown_level: int
     # Ordered lesson ids for navigation into the player.
     lesson_ids: list[int]
+    # First incomplete lesson, or the first lesson when the skill is done (practice).
+    next_lesson_id: int | None = None
 
 
 class UnitPathItem(BaseModel):

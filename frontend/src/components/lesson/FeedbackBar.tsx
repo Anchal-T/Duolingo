@@ -1,34 +1,30 @@
 "use client";
 
 import type { AnswerResult } from "@/lib/types";
+import { Button } from "@/components/ui/Button";
 
 interface FeedbackBarProps {
   result: AnswerResult;
+  onContinue: () => void;
 }
 
-export function FeedbackBar({ result }: FeedbackBarProps) {
+export function FeedbackBar({ result, onContinue }: FeedbackBarProps) {
   const correct = result.is_correct;
   return (
     <div
       role="status"
-      className="animate-slide-up"
-      style={{
-        background: correct ? "var(--duo-green)" : "var(--duo-red)",
-        color: "#fff",
-        padding: "var(--space-4) var(--space-5)",
-        borderRadius: "var(--radius-md)",
-      }}
+      className={`feedback-dock animate-slide-up ${correct ? "is-correct" : "is-wrong"}`}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: "var(--space-2)", fontWeight: 900 }}>
-        <span style={{ fontSize: 22 }}>{correct ? "✓" : "✗"}</span>
-        <span>{correct ? "Correct!" : "Incorrect"}</span>
+      <div className="feedback-inner">
+        <div className="feedback-copy">
+          <h3>{correct ? "Nice!" : "Correct solution:"}</h3>
+          {!correct && result.correct_answer && <p>{result.correct_answer}</p>}
+          {result.explanation && <p>{result.explanation}</p>}
+        </div>
+        <Button variant={correct ? "correct" : "wrong"} className="lesson-check" onClick={onContinue}>
+          Continue
+        </Button>
       </div>
-      {!correct && result.correct_answer && (
-        <p style={{ margin: "var(--space-2) 0 0" }}>
-          Correct answer: <b>{result.correct_answer}</b>
-        </p>
-      )}
-      {result.explanation && <p style={{ margin: "var(--space-2) 0 0", opacity: 0.9 }}>{result.explanation}</p>}
     </div>
   );
 }

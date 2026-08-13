@@ -5,7 +5,7 @@ interface ProgressBarProps {
   height?: number;
 }
 
-export function ProgressBar({ value, color = "var(--duo-green)", height = 14 }: ProgressBarProps) {
+export function ProgressBar({ value, color = "var(--duo-green)", height = 16 }: ProgressBarProps) {
   const clamped = Math.max(0, Math.min(1, value));
   return (
     <div
@@ -13,19 +13,15 @@ export function ProgressBar({ value, color = "var(--duo-green)", height = 14 }: 
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(clamped * 100)}
-      style={{
-        height,
-        borderRadius: height / 2,
-        background: "var(--duo-border)",
-        overflow: "hidden",
-      }}
+      className="progress-track"
+      style={{ height, borderRadius: height / 2 }}
     >
       <div
+        className="progress-fill"
         style={{
-          height: "100%",
           width: `${clamped * 100}%`,
           background: color,
-          transition: "width 0.4s ease",
+          borderRadius: height / 2,
         }}
       />
     </div>

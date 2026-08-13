@@ -39,6 +39,7 @@ export interface SkillPathItem {
   total_lessons: number;
   crown_level: number;
   lesson_ids: number[];
+  next_lesson_id: number | null;
 }
 
 export interface UnitPathItem {
@@ -67,7 +68,6 @@ export interface ExerciseBase {
   id: number;
   prompt: string;
   instruction: string | null;
-  explanation: string | null;
 }
 
 export interface OptionItem {

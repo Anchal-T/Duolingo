@@ -197,7 +197,8 @@ def _create_demo_user(session: Session, course: Course) -> None:
     lessons = session.scalars(
         select(Lesson)
         .join(Skill, Lesson.skill_id == Skill.id)
-        .order_by(Skill.position, Lesson.position)
+        .join(Unit, Skill.unit_id == Unit.id)
+        .order_by(Unit.position, Skill.position, Lesson.position)
     ).all()
     for lesson in lessons[:3]:
         exercise_count = session.scalar(

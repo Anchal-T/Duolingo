@@ -6,6 +6,7 @@ import "./globals.css";
 const nunito = Nunito({
   subsets: ["latin"],
   variable: "--font-nunito",
+  weight: ["400", "600", "700", "800", "900"],
   display: "swap",
 });
 
@@ -19,9 +20,7 @@ export default function RootLayout({
 }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en">
-      <body className={nunito.variable} style={{ fontFamily: "var(--font-sans)" }}>
-        {children}
-      </body>
+      <body className={`${nunito.variable} ${nunito.className}`}>{children}</body>
     </html>
   );
 }
