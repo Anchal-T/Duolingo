@@ -11,6 +11,7 @@ const nunito = Nunito({
   variable: "--font-nunito",
   weight: ["400", "600", "700", "800", "900"],
   display: "swap",
+  preload: false,
 });
 
 export const metadata: Metadata = {

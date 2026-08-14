@@ -43,6 +43,7 @@
   --space-7: 48px;
 
   --font-sans: var(--font-nunito), "Nunito", ui-rounded, "Segoe UI", system-ui, sans-serif;
+  color-scheme: light;
 
   --top-bar-height: 70px;
   --bottom-nav-height: 70px;
@@ -54,6 +55,7 @@
 }
 
 [data-theme="dark"] {
+  color-scheme: dark;
   --duo-green-soft: #202f16;
   --duo-blue-soft: #10232e;
   --duo-red-soft: #3a1d1d;
@@ -1035,8 +1037,16 @@ h3 {
   border-radius: var(--radius-md);
   border: 2px solid var(--duo-border);
   outline: none;
-  color: var(--duo-text);
+  color: var(--duo-text-strong);
+  background: var(--duo-surface);
+  -webkit-text-fill-color: var(--duo-text-strong);
   font-family: inherit;
+}
+
+.field input:-webkit-autofill {
+  -webkit-text-fill-color: var(--duo-text-strong);
+  caret-color: var(--duo-text-strong);
+  box-shadow: inset 0 0 0 1000px var(--duo-surface);
 }
 
 .field input:focus {

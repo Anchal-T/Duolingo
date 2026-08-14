@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const BACKEND_URL = process.env.BACKEND_URL ?? "http://localhost:8000";
+import { backendApiUrl, backendOrigin } from "@/lib/backend-url";
+
+export const dynamic = "force-dynamic";
 
 /**
  * Same-origin proxy: the browser only ever talks to Next.js, so auth cookies
@@ -21,8 +23,7 @@ async function handler(
     );
   }
 
-  const search = request.nextUrl.search;
-  const url = `${BACKEND_URL}/api/v1/${path.join("/")}${search}`;
+  const url = backendApiUrl(path, request.nextUrl.search);
 
   const headers = new Headers();
   const cookie = request.headers.get("cookie");
@@ -50,6 +51,7 @@ async function handler(
         status: upstream.status,
         headers: {
           "content-type": upstream.headers.get("content-type") ?? "application/json",
+          "x-backend-origin": backendOrigin(),
         },
       },
     );
@@ -60,7 +62,12 @@ async function handler(
     return response;
   } catch {
     return NextResponse.json(
-      { error: { code: "upstream_unavailable", message: "Backend is unavailable" } },
+      {
+        error: {
+          code: "upstream_unavailable",
+          message: `Backend is unavailable (${backendOrigin()})`,
+        },
+      },
       { status: 502 },
     );
   }
